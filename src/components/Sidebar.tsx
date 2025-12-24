@@ -1,5 +1,5 @@
 /**
- * Sidebar - Container for all UI controls with modern styling
+ * Sidebar - Compact container for all UI controls
  */
 import { useState } from 'react';
 import type { Matrix3x3, SVDResult } from '../types';
@@ -62,50 +62,43 @@ export function Sidebar({
     onWireframeModeChange,
 }: SidebarProps) {
     const [inputMode, setInputMode] = useState<InputMode>('direct');
-    const [showDisplayOptions, setShowDisplayOptions] = useState(false);
+    const [showSVDDetails, setShowSVDDetails] = useState(false);
 
     return (
-        <div className="w-96 h-full overflow-y-auto glass-card flex flex-col gap-6 p-6">
-            {/* Header */}
+        <div className="w-80 h-full overflow-y-auto glass-card flex flex-col gap-4 p-4">
+            {/* Header - Compact */}
             <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
-                        SVD Visualizer
-                    </h1>
-                    <p className="text-xs text-slate-400 mt-1">
-                        Interactive 3D Matrix Decomposition
-                    </p>
-                </div>
+                <h1 className="text-lg font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
+                    SVD Visualizer
+                </h1>
                 <SVDInfoBadge svd={svd} />
             </div>
 
-            <hr className="border-slate-700/50" />
-
-            {/* Input Mode Tabs */}
-            <div className="flex gap-2">
+            {/* Input Mode Tabs - Compact */}
+            <div className="flex gap-1">
                 <button
                     onClick={() => setInputMode('direct')}
-                    className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all ${inputMode === 'direct'
-                        ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/50'
-                        : 'bg-slate-700/30 text-slate-400 hover:text-slate-200'
+                    className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-medium transition-all ${inputMode === 'direct'
+                            ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/50'
+                            : 'bg-slate-700/30 text-slate-400 hover:text-slate-200'
                         }`}
                 >
-                    Direct Input
+                    Matrix
                 </button>
                 <button
                     onClick={() => setInputMode('constructor')}
-                    className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all ${inputMode === 'constructor'
-                        ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/50'
-                        : 'bg-slate-700/30 text-slate-400 hover:text-slate-200'
+                    className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-medium transition-all ${inputMode === 'constructor'
+                            ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/50'
+                            : 'bg-slate-700/30 text-slate-400 hover:text-slate-200'
                         }`}
                 >
-                    SVD Constructor
+                    Constructor
                 </button>
             </div>
 
             {/* Matrix Input Section */}
             {inputMode === 'direct' ? (
-                <div className="space-y-4">
+                <div className="space-y-3">
                     <MatrixInput
                         matrix={matrix}
                         onChange={onMatrixChange}
@@ -132,15 +125,60 @@ export function Sidebar({
 
             <hr className="border-slate-700/50" />
 
-            {/* Display Options (Collapsible) */}
+            {/* Display Options - Icon-based inline */}
+            <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-400">Display</span>
+                <div className="flex gap-1">
+                    <IconToggle
+                        icon={<SphereIcon />}
+                        tooltip="Sphere"
+                        checked={showSphere}
+                        onChange={onShowSphereChange}
+                    />
+                    <IconToggle
+                        icon={<PointsIcon />}
+                        tooltip="Points"
+                        checked={showPoints}
+                        onChange={onShowPointsChange}
+                    />
+                    <IconToggle
+                        icon={<TraceIcon />}
+                        tooltip="Trace Lines"
+                        checked={showTraceLines}
+                        onChange={onShowTraceLinesChange}
+                    />
+                    <IconToggle
+                        icon={<BoxIcon />}
+                        tooltip="Bounding Box"
+                        checked={showBoundingBox}
+                        onChange={onShowBoundingBoxChange}
+                    />
+                    <IconToggle
+                        icon={<AxesIcon />}
+                        tooltip="Axes"
+                        checked={showAxes}
+                        onChange={onShowAxesChange}
+                    />
+                    <IconToggle
+                        icon={<WireframeIcon />}
+                        tooltip="Wireframe"
+                        checked={wireframeMode}
+                        onChange={onWireframeModeChange}
+                    />
+                </div>
+            </div>
+
+            <hr className="border-slate-700/50" />
+
+            {/* SVD Display - Collapsible for space */}
             <div>
                 <button
-                    onClick={() => setShowDisplayOptions(!showDisplayOptions)}
+                    onClick={() => setShowSVDDetails(!showSVDDetails)}
                     className="flex items-center justify-between w-full text-sm font-medium text-slate-300 hover:text-slate-100"
                 >
-                    Display Options
+                    <span>SVD Decomposition</span>
                     <svg
-                        className={`w-4 h-4 transition-transform ${showDisplayOptions ? 'rotate-180' : ''}`}
+                        className={`w-4 h-4 transition-transform ${showSVDDetails ? 'rotate-180' : ''}`}
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -149,71 +187,103 @@ export function Sidebar({
                     </svg>
                 </button>
 
-                {showDisplayOptions && (
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                        <ToggleOption
-                            label="Sphere"
-                            checked={showSphere}
-                            onChange={onShowSphereChange}
-                        />
-                        <ToggleOption
-                            label="Points"
-                            checked={showPoints}
-                            onChange={onShowPointsChange}
-                        />
-                        <ToggleOption
-                            label="Trace Lines"
-                            checked={showTraceLines}
-                            onChange={onShowTraceLinesChange}
-                        />
-                        <ToggleOption
-                            label="Bounding Box"
-                            checked={showBoundingBox}
-                            onChange={onShowBoundingBoxChange}
-                        />
-                        <ToggleOption
-                            label="Axes"
-                            checked={showAxes}
-                            onChange={onShowAxesChange}
-                        />
-                        <ToggleOption
-                            label="Wireframe"
-                            checked={wireframeMode}
-                            onChange={onWireframeModeChange}
-                        />
+                {showSVDDetails ? (
+                    <div className="mt-3">
+                        <SVDDisplay svd={svd} showExplanation />
+                    </div>
+                ) : (
+                    <div className="mt-2">
+                        <SVDDisplay svd={svd} compact />
                     </div>
                 )}
             </div>
 
-            <hr className="border-slate-700/50" />
-
-            {/* SVD Display */}
-            <SVDDisplay svd={svd} showExplanation />
-
             {/* Footer */}
-            <div className="mt-auto pt-4 text-center text-xs text-slate-500">
+            <div className="mt-auto pt-2 text-center text-[10px] text-slate-500">
                 <p>Drag to rotate • Scroll to zoom</p>
             </div>
         </div>
     );
 }
 
-interface ToggleOptionProps {
-    label: string;
+// Icon toggle button with tooltip
+interface IconToggleProps {
+    icon: React.ReactNode;
+    tooltip: string;
     checked: boolean;
     onChange: (checked: boolean) => void;
 }
 
-function ToggleOption({ label, checked, onChange }: ToggleOptionProps) {
+function IconToggle({ icon, tooltip, checked, onChange }: IconToggleProps) {
     return (
-        <label className="flex items-center gap-2 cursor-pointer p-2 rounded hover:bg-slate-700/30 transition-colors">
-            <input
-                type="checkbox"
-                checked={checked}
-                onChange={(e) => onChange(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-600 bg-slate-700 text-indigo-500 focus:ring-indigo-500 focus:ring-offset-0"
-            />
-            <span className="text-xs text-slate-400">{label}</span>
-        </label>
+        <button
+            onClick={() => onChange(!checked)}
+            title={tooltip}
+            className={`p-1.5 rounded transition-all ${checked
+                    ? 'bg-indigo-500/30 text-indigo-300'
+                    : 'bg-slate-700/30 text-slate-500 hover:text-slate-300'
+                }`}
+        >
+            {icon}
+        </button>
+    );
+}
+
+// Icons
+function SphereIcon() {
+    return (
+        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <circle cx="12" cy="12" r="9" />
+            <ellipse cx="12" cy="12" rx="9" ry="4" />
+            <path d="M12 3v18" />
+        </svg>
+    );
+}
+
+function PointsIcon() {
+    return (
+        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="6" cy="6" r="2" />
+            <circle cx="18" cy="6" r="2" />
+            <circle cx="6" cy="18" r="2" />
+            <circle cx="18" cy="18" r="2" />
+            <circle cx="12" cy="12" r="2" />
+        </svg>
+    );
+}
+
+function TraceIcon() {
+    return (
+        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <path d="M4 12 Q12 4, 20 12" strokeDasharray="2 2" />
+            <path d="M4 12 Q12 20, 20 12" />
+        </svg>
+    );
+}
+
+function BoxIcon() {
+    return (
+        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <rect x="4" y="4" width="16" height="16" />
+            <path d="M4 4 L10 10 M20 4 L14 10 M4 20 L10 14 M20 20 L14 14" />
+        </svg>
+    );
+}
+
+function AxesIcon() {
+    return (
+        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 20 V4 M12 4 L9 7 M12 4 L15 7" className="text-green-400" stroke="currentColor" />
+            <path d="M4 12 H20 M20 12 L17 9 M20 12 L17 15" className="text-red-400" stroke="currentColor" />
+        </svg>
+    );
+}
+
+function WireframeIcon() {
+    return (
+        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <polygon points="12,2 22,8 22,16 12,22 2,16 2,8" />
+            <path d="M12 2 V22 M2 8 L22 16 M22 8 L2 16" />
+        </svg>
     );
 }

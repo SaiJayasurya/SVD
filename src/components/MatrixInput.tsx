@@ -1,5 +1,5 @@
 /**
- * MatrixInput - Editable 3x3 matrix grid
+ * MatrixInput - Editable 3x3 matrix grid with proper bracket styling
  */
 import { useCallback } from 'react';
 import type { Matrix3x3 } from '../types';
@@ -31,15 +31,25 @@ export function MatrixInput({
     }, [matrix, onChange]);
 
     return (
-        <div className="space-y-3">
+        <div className="space-y-2">
             {label && (
                 <label className="block text-sm font-medium text-slate-300">
                     {label}
                 </label>
             )}
-            <div className="inline-flex items-center gap-1">
-                {/* Left bracket */}
-                <div className="text-3xl text-slate-400 font-light select-none">[</div>
+            <div className="inline-flex items-stretch">
+                {/* Left bracket - SVG for proper scaling */}
+                <div className="flex items-center mr-1">
+                    <svg viewBox="0 0 10 60" className="h-[7.5rem] w-3 text-slate-400">
+                        <path
+                            d="M8 2 Q2 2 2 8 L2 52 Q2 58 8 58"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                        />
+                    </svg>
+                </div>
 
                 {/* Matrix grid */}
                 <div className="grid grid-cols-3 gap-1">
@@ -58,15 +68,25 @@ export function MatrixInput({
                     )}
                 </div>
 
-                {/* Right bracket */}
-                <div className="text-3xl text-slate-400 font-light select-none">]</div>
+                {/* Right bracket - SVG for proper scaling */}
+                <div className="flex items-center ml-1">
+                    <svg viewBox="0 0 10 60" className="h-[7.5rem] w-3 text-slate-400">
+                        <path
+                            d="M2 2 Q8 2 8 8 L8 52 Q8 58 2 58"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                        />
+                    </svg>
+                </div>
             </div>
         </div>
     );
 }
 
 /**
- * ReadOnlyMatrix - Display-only matrix
+ * ReadOnlyMatrix - Display-only matrix with proper brackets
  */
 interface ReadOnlyMatrixProps {
     matrix: Matrix3x3;
@@ -80,18 +100,30 @@ export function ReadOnlyMatrix({
     compact = false,
 }: ReadOnlyMatrixProps) {
     const cellClass = compact
-        ? 'w-12 h-8 text-xs'
-        : 'w-14 h-9 text-sm';
+        ? 'w-10 h-7 text-xs'
+        : 'w-12 h-8 text-sm';
+
+    const bracketHeight = compact ? 'h-[5.5rem]' : 'h-[6.5rem]';
 
     return (
-        <div className="space-y-2">
+        <div className="space-y-1">
             {label && (
                 <label className="block text-xs font-medium text-slate-400">
                     {label}
                 </label>
             )}
-            <div className="inline-flex items-center gap-1">
-                <div className="text-2xl text-slate-500 font-light select-none">[</div>
+            <div className="inline-flex items-stretch">
+                <div className="flex items-center mr-0.5">
+                    <svg viewBox="0 0 10 60" className={`${bracketHeight} w-2 text-slate-500`}>
+                        <path
+                            d="M8 2 Q2 2 2 8 L2 52 Q2 58 8 58"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                        />
+                    </svg>
+                </div>
                 <div className="grid grid-cols-3 gap-0.5">
                     {matrix.map((row, i) =>
                         row.map((value, j) => (
@@ -104,7 +136,17 @@ export function ReadOnlyMatrix({
                         ))
                     )}
                 </div>
-                <div className="text-2xl text-slate-500 font-light select-none">]</div>
+                <div className="flex items-center ml-0.5">
+                    <svg viewBox="0 0 10 60" className={`${bracketHeight} w-2 text-slate-500`}>
+                        <path
+                            d="M2 2 Q8 2 8 8 L8 52 Q8 58 2 58"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                        />
+                    </svg>
+                </div>
             </div>
         </div>
     );

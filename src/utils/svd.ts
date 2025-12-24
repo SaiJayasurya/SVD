@@ -4,6 +4,9 @@
 import { Matrix, SingularValueDecomposition } from 'ml-matrix';
 import type { Matrix3x3, Vector3, SVDResult } from '../types';
 
+/** Quaternion type [w, x, y, z] */
+export type Quaternion = [number, number, number, number];
+
 /**
  * Compute the Singular Value Decomposition of a 3x3 matrix
  * Returns U, S (singular values), V, and V^T
@@ -173,14 +176,108 @@ export function lerpVector(a: Vector3, b: Vector3, t: number): Vector3 {
 }
 
 /**
- * Linear interpolation between two matrices (element-wise)
+ * Convert a rotation matrix to a quaternion
  */
-export function lerpMatrix(a: Matrix3x3, b: Matrix3x3, t: number): Matrix3x3 {
+export function matrixToQuaternion(m: Matrix3x3): Quaternion {
+    const trace = m[0][0] + m[1][1] + m[2][2];
+    let w: number, x: number, y: number, z: number;
+
+    if (trace > 0) {
+        const s = 0.5 / Math.sqrt(trace + 1.0);
+        w = 0.25 / s;
+        x = (m[2][1] - m[1][2]) * s;
+        y = (m[0][2] - m[2][0]) * s;
+        z = (m[1][0] - m[0][1]) * s;
+    } else if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) {
+        const s = 2.0 * Math.sqrt(1.0 + m[0][0] - m[1][1] - m[2][2]);
+        w = (m[2][1] - m[1][2]) / s;
+        x = 0.25 * s;
+        y = (m[0][1] + m[1][0]) / s;
+        z = (m[0][2] + m[2][0]) / s;
+    } else if (m[1][1] > m[2][2]) {
+        const s = 2.0 * Math.sqrt(1.0 + m[1][1] - m[0][0] - m[2][2]);
+        w = (m[0][2] - m[2][0]) / s;
+        x = (m[0][1] + m[1][0]) / s;
+        y = 0.25 * s;
+        z = (m[1][2] + m[2][1]) / s;
+    } else {
+        const s = 2.0 * Math.sqrt(1.0 + m[2][2] - m[0][0] - m[1][1]);
+        w = (m[1][0] - m[0][1]) / s;
+        x = (m[0][2] + m[2][0]) / s;
+        y = (m[1][2] + m[2][1]) / s;
+        z = 0.25 * s;
+    }
+
+    // Normalize
+    const len = Math.sqrt(w * w + x * x + y * y + z * z);
+    return [w / len, x / len, y / len, z / len];
+}
+
+/**
+ * Convert a quaternion to a rotation matrix
+ */
+export function quaternionToMatrix(q: Quaternion): Matrix3x3 {
+    const [w, x, y, z] = q;
+
+    const xx = x * x, yy = y * y, zz = z * z;
+    const xy = x * y, xz = x * z, yz = y * z;
+    const wx = w * x, wy = w * y, wz = w * z;
+
     return [
-        [lerp(a[0][0], b[0][0], t), lerp(a[0][1], b[0][1], t), lerp(a[0][2], b[0][2], t)],
-        [lerp(a[1][0], b[1][0], t), lerp(a[1][1], b[1][1], t), lerp(a[1][2], b[1][2], t)],
-        [lerp(a[2][0], b[2][0], t), lerp(a[2][1], b[2][1], t), lerp(a[2][2], b[2][2], t)],
+        [1 - 2 * (yy + zz), 2 * (xy - wz), 2 * (xz + wy)],
+        [2 * (xy + wz), 1 - 2 * (xx + zz), 2 * (yz - wx)],
+        [2 * (xz - wy), 2 * (yz + wx), 1 - 2 * (xx + yy)],
     ];
+}
+
+/**
+ * Spherical linear interpolation between two quaternions
+ */
+export function slerp(a: Quaternion, b: Quaternion, t: number): Quaternion {
+    // Compute the cosine of the angle between the two vectors
+    let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+
+    // If the dot product is negative, negate one quaternion to take the shorter path
+    let bx = b[0], by = b[1], bz = b[2], bw = b[3];
+    if (dot < 0) {
+        dot = -dot;
+        bx = -bx; by = -by; bz = -bz; bw = -bw;
+    }
+
+    // If the quaternions are very close, use linear interpolation
+    if (dot > 0.9995) {
+        const result: Quaternion = [
+            a[0] + t * (bx - a[0]),
+            a[1] + t * (by - a[1]),
+            a[2] + t * (bz - a[2]),
+            a[3] + t * (bw - a[3]),
+        ];
+        // Normalize
+        const len = Math.sqrt(result[0] ** 2 + result[1] ** 2 + result[2] ** 2 + result[3] ** 2);
+        return [result[0] / len, result[1] / len, result[2] / len, result[3] / len];
+    }
+
+    const theta = Math.acos(dot);
+    const sinTheta = Math.sin(theta);
+    const wa = Math.sin((1 - t) * theta) / sinTheta;
+    const wb = Math.sin(t * theta) / sinTheta;
+
+    return [
+        wa * a[0] + wb * bx,
+        wa * a[1] + wb * by,
+        wa * a[2] + wb * bz,
+        wa * a[3] + wb * bw,
+    ];
+}
+
+/**
+ * Interpolate between two rotation matrices using Slerp
+ */
+export function slerpMatrix(a: Matrix3x3, b: Matrix3x3, t: number): Matrix3x3 {
+    const qa = matrixToQuaternion(a);
+    const qb = matrixToQuaternion(b);
+    const qResult = slerp(qa, qb, t);
+    return quaternionToMatrix(qResult);
 }
 
 /**
@@ -194,36 +291,47 @@ export function identityMatrix(): Matrix3x3 {
  * Compute the transformation matrix at a given progress value
  * Progress ranges from 0 to 3:
  * - 0: Original (identity)
- * - 1: After V^T
- * - 2: After Σ
- * - 3: After U (complete A = UΣV^T)
+ * - 1: After V^T (pure rotation via Slerp)
+ * - 2: After Σ (scaling applied)
+ * - 3: After U (final rotation via Slerp)
+ * 
+ * Uses Slerp for rotation phases to preserve sphere shape
  */
 export function getTransformationAtProgress(
     svd: SVDResult,
     progress: number
 ): Matrix3x3 {
     const { U, S, Vt } = svd;
-    const sigmaMatrix = createScalingMatrix(S);
     const I = identityMatrix();
 
     // Clamp progress to [0, 3]
     const p = Math.max(0, Math.min(3, progress));
 
     if (p <= 1) {
-        // Interpolate from Identity to V^T
+        // Phase 1: Interpolate from Identity to V^T using Slerp (pure rotation)
         const t = p;
-        return lerpMatrix(I, Vt, t);
+        return slerpMatrix(I, Vt, t);
     } else if (p <= 2) {
-        // Interpolate from V^T to Σ*V^T
+        // Phase 2: Apply scaling - interpolate singular values from [1,1,1] to S
         const t = p - 1;
-        const sigmaVt = multiplyMatrices(sigmaMatrix, Vt);
-        return lerpMatrix(Vt, sigmaVt, t);
+        const interpolatedS: Vector3 = [
+            lerp(1, S[0], t),
+            lerp(1, S[1], t),
+            lerp(1, S[2], t),
+        ];
+        const sigmaMatrix = createScalingMatrix(interpolatedS);
+        // Apply interpolated scaling to V^T
+        return multiplyMatrices(sigmaMatrix, Vt);
     } else {
-        // Interpolate from Σ*V^T to U*Σ*V^T
+        // Phase 3: Apply U rotation using Slerp
         const t = p - 2;
+        const sigmaMatrix = createScalingMatrix(S);
         const sigmaVt = multiplyMatrices(sigmaMatrix, Vt);
-        const uSigmaVt = multiplyMatrices(U, sigmaVt);
-        return lerpMatrix(sigmaVt, uSigmaVt, t);
+
+        // For the final rotation, we need to interpolate U from I to U
+        // and apply it: (Slerp(I, U, t)) * Σ * V^T
+        const interpolatedU = slerpMatrix(I, U, t);
+        return multiplyMatrices(interpolatedU, sigmaVt);
     }
 }
 
