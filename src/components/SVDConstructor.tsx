@@ -1,8 +1,9 @@
 /**
  * SVDConstructor - Build a matrix by defining SVD components with full rotation control
+ * Syncs with current matrix's SVD when switching tabs
  */
-import { useState, useEffect, useCallback } from 'react';
-import type { Matrix3x3 } from '../types';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import type { Matrix3x3, SVDResult } from '../types';
 import {
     createRotationMatrix,
     createScalingMatrix,
@@ -12,9 +13,41 @@ import {
 
 interface SVDConstructorProps {
     onMatrixChange: (matrix: Matrix3x3) => void;
+    svd?: SVDResult; // Current SVD to sync from
 }
 
-export function SVDConstructor({ onMatrixChange }: SVDConstructorProps) {
+/**
+ * Extract Euler angles (XYZ order) from a rotation matrix
+ * Returns angles in degrees
+ */
+function matrixToEulerAngles(m: Matrix3x3): { rx: number; ry: number; rz: number } {
+    // For rotation matrix R = Rz * Ry * Rx (our convention)
+    // Extract Euler angles using standard decomposition
+    let rx: number, ry: number, rz: number;
+
+    // Check for gimbal lock (when cos(ry) ≈ 0)
+    const sy = -m[2][0];
+
+    if (Math.abs(sy) > 0.9999) {
+        // Gimbal lock: ry ≈ ±90°
+        ry = Math.asin(Math.max(-1, Math.min(1, sy)));
+        rz = Math.atan2(-m[0][1], m[1][1]);
+        rx = 0;
+    } else {
+        ry = Math.asin(Math.max(-1, Math.min(1, sy)));
+        rx = Math.atan2(m[2][1], m[2][2]);
+        rz = Math.atan2(m[1][0], m[0][0]);
+    }
+
+    // Convert to degrees
+    return {
+        rx: rx * 180 / Math.PI,
+        ry: ry * 180 / Math.PI,
+        rz: rz * 180 / Math.PI,
+    };
+}
+
+export function SVDConstructor({ onMatrixChange, svd }: SVDConstructorProps) {
     // V Rotation - 3 angles (Euler-like)
     const [vRotX, setVRotX] = useState(0);
     const [vRotY, setVRotY] = useState(0);
@@ -30,6 +63,36 @@ export function SVDConstructor({ onMatrixChange }: SVDConstructorProps) {
     const [uRotY, setURotY] = useState(0);
     const [uRotZ, setURotZ] = useState(30);
 
+    // Track if we've synced from SVD prop to avoid loops
+    const hasSyncedRef = useRef(false);
+    const isFirstMountRef = useRef(true);
+
+    // Initialize from SVD prop on first mount (when switching tabs)
+    useEffect(() => {
+        if (svd && isFirstMountRef.current) {
+            isFirstMountRef.current = false;
+
+            // Extract V rotation from V matrix (not Vt)
+            const vAngles = matrixToEulerAngles(svd.V);
+            setVRotX(Math.round(vAngles.rx));
+            setVRotY(Math.round(vAngles.ry));
+            setVRotZ(Math.round(vAngles.rz));
+
+            // Extract singular values
+            setSigmaX(svd.S[0]);
+            setSigmaY(svd.S[1]);
+            setSigmaZ(svd.S[2]);
+
+            // Extract U rotation
+            const uAngles = matrixToEulerAngles(svd.U);
+            setURotX(Math.round(uAngles.rx));
+            setURotY(Math.round(uAngles.ry));
+            setURotZ(Math.round(uAngles.rz));
+
+            hasSyncedRef.current = true;
+        }
+    }, [svd]);
+
     // Combine rotations: R = Rz * Ry * Rx
     const combineRotations = useCallback((rx: number, ry: number, rz: number): Matrix3x3 => {
         const Rx = createRotationMatrix([1, 0, 0], (rx * Math.PI) / 180);
@@ -40,6 +103,12 @@ export function SVDConstructor({ onMatrixChange }: SVDConstructorProps) {
 
     // Construct the matrix A = U * Σ * V^T
     useEffect(() => {
+        // Skip the first effect if we just synced from prop
+        if (hasSyncedRef.current) {
+            hasSyncedRef.current = false;
+            return;
+        }
+
         const V = combineRotations(vRotX, vRotY, vRotZ);
         const Vt = transposeMatrix(V);
         const Sigma = createScalingMatrix([sigmaX, sigmaY, sigmaZ]);

@@ -107,7 +107,7 @@ export function Sidebar({
                     <MatrixPresets onSelect={onMatrixChange} />
                 </div>
             ) : (
-                <SVDConstructor onMatrixChange={onMatrixChange} />
+                <SVDConstructor onMatrixChange={onMatrixChange} svd={svd} />
             )}
 
             <hr className="border-slate-700/50" />
