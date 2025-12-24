@@ -1,6 +1,11 @@
 /**
  * SVD 3D Visualization Application
  * Interactive visualization of Matrix Multiplication via Singular Value Decomposition
+ * 
+ * Features:
+ * - Multiple visualization modes (Vector Laboratory)
+ * - Animated SVD decomposition stages
+ * - Direct matrix input and SVD Constructor
  */
 import { useState, useMemo, useCallback } from 'react';
 import './index.css';
@@ -39,13 +44,24 @@ function App() {
   // Intro modal
   const { showIntro, closeIntro, openIntro } = useIntroModal();
 
-  // Display options - good defaults: everything except trace lines and wireframe
+  // ==========================================================================
+  // Display Options - Original visualizations
+  // ==========================================================================
   const [showSphere, setShowSphere] = useState(true);
   const [showPoints, setShowPoints] = useState(true);
   const [showTraceLines, setShowTraceLines] = useState(false);
   const [showBoundingBox, setShowBoundingBox] = useState(true);
   const [showAxes, setShowAxes] = useState(true);
   const [wireframeMode, setWireframeMode] = useState(false);
+
+  // ==========================================================================
+  // Vector Laboratory - New visualization modes
+  // ==========================================================================
+  const [showBasisVectors, setShowBasisVectors] = useState(false);
+  const [showCube, setShowCube] = useState(false);
+  const [showGridPlane, setShowGridPlane] = useState(false);
+  const [showDraggableVector, setShowDraggableVector] = useState(false);
+  const [showEigenvectors, setShowEigenvectors] = useState(false);
 
   // Handle matrix changes
   const handleMatrixChange = useCallback((newMatrix: Matrix3x3) => {
@@ -66,6 +82,7 @@ function App() {
       <div className="flex-1 relative">
         <SVDScene
           svd={svd}
+          matrix={matrix}
           progress={progress}
           showSphere={showSphere}
           showPoints={showPoints}
@@ -73,6 +90,12 @@ function App() {
           showBoundingBox={showBoundingBox}
           showAxes={showAxes}
           wireframeMode={wireframeMode}
+          // Vector Laboratory
+          showBasisVectors={showBasisVectors}
+          showCube={showCube}
+          showGridPlane={showGridPlane}
+          showDraggableVector={showDraggableVector}
+          showEigenvectors={showEigenvectors}
         />
 
         {/* Floating info overlay */}
@@ -113,6 +136,7 @@ function App() {
         onReset={handleReset}
         speed={speed}
         onSpeedChange={setSpeed}
+        // Original display options
         showSphere={showSphere}
         onShowSphereChange={setShowSphere}
         showPoints={showPoints}
@@ -125,11 +149,25 @@ function App() {
         onShowAxesChange={setShowAxes}
         wireframeMode={wireframeMode}
         onWireframeModeChange={setWireframeMode}
+        // Vector Laboratory
+        showBasisVectors={showBasisVectors}
+        onShowBasisVectorsChange={setShowBasisVectors}
+        showCube={showCube}
+        onShowCubeChange={setShowCube}
+        showGridPlane={showGridPlane}
+        onShowGridPlaneChange={setShowGridPlane}
+        showDraggableVector={showDraggableVector}
+        onShowDraggableVectorChange={setShowDraggableVector}
+        showEigenvectors={showEigenvectors}
+        onShowEigenvectorsChange={setShowEigenvectors}
       />
     </div>
   );
 }
 
+/**
+ * Get human-readable label for current animation stage
+ */
 function getStageLabel(progress: number): string {
   if (progress < 1) return progress === 0 ? 'Identity' : 'V^T Rotation';
   if (progress < 2) {

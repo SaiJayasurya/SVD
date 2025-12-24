@@ -1,5 +1,12 @@
 /**
- * Sidebar - Balanced container for all UI controls
+ * Sidebar - Control panel for SVD visualization
+ * 
+ * Includes:
+ * - Matrix input (direct values or SVD constructor)
+ * - Animation controls
+ * - Display options (original visualizations)
+ * - Vector Laboratory toggles (new visualizations)
+ * - SVD decomposition display
  */
 import { useState } from 'react';
 import type { Matrix3x3, SVDResult } from '../types';
@@ -20,7 +27,7 @@ interface SidebarProps {
     onReset: () => void;
     speed: number;
     onSpeedChange: (speed: number) => void;
-    // Display options
+    // Original display options
     showSphere: boolean;
     onShowSphereChange: (show: boolean) => void;
     showPoints: boolean;
@@ -33,6 +40,17 @@ interface SidebarProps {
     onShowAxesChange: (show: boolean) => void;
     wireframeMode: boolean;
     onWireframeModeChange: (wireframe: boolean) => void;
+    // Vector Laboratory options
+    showBasisVectors: boolean;
+    onShowBasisVectorsChange: (show: boolean) => void;
+    showCube: boolean;
+    onShowCubeChange: (show: boolean) => void;
+    showGridPlane: boolean;
+    onShowGridPlaneChange: (show: boolean) => void;
+    showDraggableVector: boolean;
+    onShowDraggableVectorChange: (show: boolean) => void;
+    showEigenvectors: boolean;
+    onShowEigenvectorsChange: (show: boolean) => void;
 }
 
 type InputMode = 'direct' | 'constructor';
@@ -60,6 +78,16 @@ export function Sidebar({
     onShowAxesChange,
     wireframeMode,
     onWireframeModeChange,
+    showBasisVectors,
+    onShowBasisVectorsChange,
+    showCube,
+    onShowCubeChange,
+    showGridPlane,
+    onShowGridPlaneChange,
+    showDraggableVector,
+    onShowDraggableVectorChange,
+    showEigenvectors,
+    onShowEigenvectorsChange,
 }: SidebarProps) {
     const [inputMode, setInputMode] = useState<InputMode>('direct');
     const [showSVDDetails, setShowSVDDetails] = useState(false);
@@ -125,13 +153,13 @@ export function Sidebar({
 
             <hr className="border-slate-700/50" />
 
-            {/* Display Options */}
+            {/* Display Options - Original */}
             <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-slate-300">Display</span>
                 <div className="flex gap-1.5">
                     <IconToggle
                         icon={<SphereIcon />}
-                        tooltip="Sphere"
+                        tooltip="RGB Sphere"
                         checked={showSphere}
                         onChange={onShowSphereChange}
                     />
@@ -164,6 +192,43 @@ export function Sidebar({
                         tooltip="Wireframe"
                         checked={wireframeMode}
                         onChange={onWireframeModeChange}
+                    />
+                </div>
+            </div>
+
+            {/* Vector Laboratory */}
+            <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-amber-400">Vector Lab</span>
+                <div className="flex gap-1.5">
+                    <IconToggle
+                        icon={<BasisIcon />}
+                        tooltip="Basis Vectors (î,ĵ,k̂)"
+                        checked={showBasisVectors}
+                        onChange={onShowBasisVectorsChange}
+                    />
+                    <IconToggle
+                        icon={<CubeIcon />}
+                        tooltip="Cube"
+                        checked={showCube}
+                        onChange={onShowCubeChange}
+                    />
+                    <IconToggle
+                        icon={<GridIcon />}
+                        tooltip="Grid Plane"
+                        checked={showGridPlane}
+                        onChange={onShowGridPlaneChange}
+                    />
+                    <IconToggle
+                        icon={<VectorIcon />}
+                        tooltip="Draggable Vector"
+                        checked={showDraggableVector}
+                        onChange={onShowDraggableVectorChange}
+                    />
+                    <IconToggle
+                        icon={<EigenIcon />}
+                        tooltip="Eigenvectors"
+                        checked={showEigenvectors}
+                        onChange={onShowEigenvectorsChange}
                     />
                 </div>
             </div>
@@ -201,7 +266,10 @@ export function Sidebar({
     );
 }
 
-// Icon toggle button with tooltip
+// ============================================================================
+// Icon Toggle Button
+// ============================================================================
+
 interface IconToggleProps {
     icon: React.ReactNode;
     tooltip: string;
@@ -224,7 +292,10 @@ function IconToggle({ icon, tooltip, checked, onChange }: IconToggleProps) {
     );
 }
 
-// Icons - slightly larger (w-5 h-5)
+// ============================================================================
+// Icons - Original Display Options
+// ============================================================================
+
 function SphereIcon() {
     return (
         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -279,6 +350,61 @@ function WireframeIcon() {
         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
             <polygon points="12,2 22,8 22,16 12,22 2,16 2,8" />
             <path d="M12 2 V22 M2 8 L22 16 M22 8 L2 16" />
+        </svg>
+    );
+}
+
+// ============================================================================
+// Icons - Vector Laboratory
+// ============================================================================
+
+function BasisIcon() {
+    return (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 20 V6 M12 6 L9 10 M12 6 L15 10" stroke="#ef4444" />
+            <path d="M4 12 H16 M16 12 L12 9 M16 12 L12 15" stroke="#22c55e" />
+            <circle cx="18" cy="6" r="2" fill="#3b82f6" stroke="none" />
+        </svg>
+    );
+}
+
+function CubeIcon() {
+    return (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <path d="M12 2 L21 7 L21 17 L12 22 L3 17 L3 7 Z" />
+            <path d="M12 12 L12 22" />
+            <path d="M12 12 L21 7" />
+            <path d="M12 12 L3 7" />
+        </svg>
+    );
+}
+
+function GridIcon() {
+    return (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <rect x="4" y="4" width="16" height="16" />
+            <path d="M4 8 H20 M4 12 H20 M4 16 H20" />
+            <path d="M8 4 V20 M12 4 V20 M16 4 V20" />
+        </svg>
+    );
+}
+
+function VectorIcon() {
+    return (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" strokeWidth="2">
+            <path d="M4 20 L16 8" stroke="#06b6d4" />
+            <path d="M16 8 L12 9 M16 8 L15 12" stroke="#06b6d4" />
+            <path d="M4 20 L18 4" stroke="#d946ef" strokeDasharray="2 2" />
+        </svg>
+    );
+}
+
+function EigenIcon() {
+    return (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M4 12 H20" stroke="#fbbf24" />
+            <path d="M20 12 L16 9 M20 12 L16 15" stroke="#fbbf24" />
+            <text x="10" y="9" fontSize="8" fill="#fbbf24" stroke="none">λ</text>
         </svg>
     );
 }
