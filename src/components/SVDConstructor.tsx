@@ -1,8 +1,8 @@
 /**
- * SVDConstructor - Build a matrix by defining SVD components with full rotation control
- * Maintains its own state independently. User can manually sync from current matrix.
+ * SVDConstructor - Controlled component that displays/edits the current matrix via SVD components
+ * Always shows the current SVD values - both tabs are views of the same state
  */
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { Matrix3x3, SVDResult } from '../types';
 import {
     createRotationMatrix,
@@ -13,7 +13,7 @@ import {
 
 interface SVDConstructorProps {
     onMatrixChange: (matrix: Matrix3x3) => void;
-    svd?: SVDResult; // Current SVD to sync from
+    svd: SVDResult; // Current SVD - this is the source of truth
 }
 
 /**
@@ -42,81 +42,69 @@ function matrixToEulerAngles(m: Matrix3x3): { rx: number; ry: number; rz: number
     };
 }
 
+/**
+ * Combine Euler rotations: R = Rz * Ry * Rx
+ */
+function combineRotations(rx: number, ry: number, rz: number): Matrix3x3 {
+    const Rx = createRotationMatrix([1, 0, 0], (rx * Math.PI) / 180);
+    const Ry = createRotationMatrix([0, 1, 0], (ry * Math.PI) / 180);
+    const Rz = createRotationMatrix([0, 0, 1], (rz * Math.PI) / 180);
+    return multiplyMatrices(Rz, multiplyMatrices(Ry, Rx));
+}
+
 export function SVDConstructor({ onMatrixChange, svd }: SVDConstructorProps) {
-    // V Rotation - 3 angles (Euler-like)
-    const [vRotX, setVRotX] = useState(0);
-    const [vRotY, setVRotY] = useState(0);
-    const [vRotZ, setVRotZ] = useState(45);
+    // Extract current values from SVD prop (controlled component pattern)
+    const vAngles = useMemo(() => matrixToEulerAngles(svd.V), [svd.V]);
+    const uAngles = useMemo(() => matrixToEulerAngles(svd.U), [svd.U]);
 
-    // Singular values (scale factors)
-    const [sigmaX, setSigmaX] = useState(2);
-    const [sigmaY, setSigmaY] = useState(1);
-    const [sigmaZ, setSigmaZ] = useState(0.5);
+    const vRotX = Math.round(vAngles.rx);
+    const vRotY = Math.round(vAngles.ry);
+    const vRotZ = Math.round(vAngles.rz);
 
-    // U Rotation - 3 angles (Euler-like)
-    const [uRotX, setURotX] = useState(0);
-    const [uRotY, setURotY] = useState(0);
-    const [uRotZ, setURotZ] = useState(30);
+    const sigmaX = svd.S[0];
+    const sigmaY = svd.S[1];
+    const sigmaZ = svd.S[2];
 
-    // Manual sync from current SVD
-    const syncFromSVD = useCallback(() => {
-        if (!svd) return;
+    const uRotX = Math.round(uAngles.rx);
+    const uRotY = Math.round(uAngles.ry);
+    const uRotZ = Math.round(uAngles.rz);
 
-        const vAngles = matrixToEulerAngles(svd.V);
-        setVRotX(Math.round(vAngles.rx));
-        setVRotY(Math.round(vAngles.ry));
-        setVRotZ(Math.round(vAngles.rz));
-
-        setSigmaX(svd.S[0]);
-        setSigmaY(svd.S[1]);
-        setSigmaZ(svd.S[2]);
-
-        const uAngles = matrixToEulerAngles(svd.U);
-        setURotX(Math.round(uAngles.rx));
-        setURotY(Math.round(uAngles.ry));
-        setURotZ(Math.round(uAngles.rz));
-    }, [svd]);
-
-    // Combine rotations: R = Rz * Ry * Rx
-    const combineRotations = useCallback((rx: number, ry: number, rz: number): Matrix3x3 => {
-        const Rx = createRotationMatrix([1, 0, 0], (rx * Math.PI) / 180);
-        const Ry = createRotationMatrix([0, 1, 0], (ry * Math.PI) / 180);
-        const Rz = createRotationMatrix([0, 0, 1], (rz * Math.PI) / 180);
-        return multiplyMatrices(Rz, multiplyMatrices(Ry, Rx));
-    }, []);
-
-    // Construct the matrix A = U * Σ * V^T
-    useEffect(() => {
-        const V = combineRotations(vRotX, vRotY, vRotZ);
+    // Build and send new matrix when any value changes
+    const updateMatrix = useCallback((
+        newVRotX: number, newVRotY: number, newVRotZ: number,
+        newSigmaX: number, newSigmaY: number, newSigmaZ: number,
+        newURotX: number, newURotY: number, newURotZ: number
+    ) => {
+        const V = combineRotations(newVRotX, newVRotY, newVRotZ);
         const Vt = transposeMatrix(V);
-        const Sigma = createScalingMatrix([sigmaX, sigmaY, sigmaZ]);
-        const U = combineRotations(uRotX, uRotY, uRotZ);
-
-        // A = U * Σ * V^T
-        const SigmaVt = multiplyMatrices(Sigma, Vt);
-        const A = multiplyMatrices(U, SigmaVt);
-
+        const Sigma = createScalingMatrix([newSigmaX, newSigmaY, newSigmaZ]);
+        const U = combineRotations(newURotX, newURotY, newURotZ);
+        const A = multiplyMatrices(U, multiplyMatrices(Sigma, Vt));
         onMatrixChange(A);
-    }, [vRotX, vRotY, vRotZ, uRotX, uRotY, uRotZ, sigmaX, sigmaY, sigmaZ, onMatrixChange, combineRotations]);
+    }, [onMatrixChange]);
+
+    // Handler factories for each slider
+    const handleVRotX = (v: number) => updateMatrix(v, vRotY, vRotZ, sigmaX, sigmaY, sigmaZ, uRotX, uRotY, uRotZ);
+    const handleVRotY = (v: number) => updateMatrix(vRotX, v, vRotZ, sigmaX, sigmaY, sigmaZ, uRotX, uRotY, uRotZ);
+    const handleVRotZ = (v: number) => updateMatrix(vRotX, vRotY, v, sigmaX, sigmaY, sigmaZ, uRotX, uRotY, uRotZ);
+
+    const handleSigmaX = (v: number) => updateMatrix(vRotX, vRotY, vRotZ, v, sigmaY, sigmaZ, uRotX, uRotY, uRotZ);
+    const handleSigmaY = (v: number) => updateMatrix(vRotX, vRotY, vRotZ, sigmaX, v, sigmaZ, uRotX, uRotY, uRotZ);
+    const handleSigmaZ = (v: number) => updateMatrix(vRotX, vRotY, vRotZ, sigmaX, sigmaY, v, uRotX, uRotY, uRotZ);
+
+    const handleURotX = (v: number) => updateMatrix(vRotX, vRotY, vRotZ, sigmaX, sigmaY, sigmaZ, v, uRotY, uRotZ);
+    const handleURotY = (v: number) => updateMatrix(vRotX, vRotY, vRotZ, sigmaX, sigmaY, sigmaZ, uRotX, v, uRotZ);
+    const handleURotZ = (v: number) => updateMatrix(vRotX, vRotY, vRotZ, sigmaX, sigmaY, sigmaZ, uRotX, uRotY, v);
 
     return (
         <div className="space-y-4">
-            <div className="flex items-center justify-between">
-                <div>
-                    <label className="block text-sm font-medium text-slate-300">
-                        SVD Constructor
-                    </label>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                        Build A = UΣV<sup>T</sup>
-                    </p>
-                </div>
-                <button
-                    onClick={syncFromSVD}
-                    className="text-xs px-2 py-1 rounded bg-slate-700/50 text-slate-400 hover:text-slate-200 hover:bg-slate-600/50 transition-colors"
-                    title="Sync sliders from current matrix's SVD"
-                >
-                    ↻ Sync
-                </button>
+            <div>
+                <label className="block text-sm font-medium text-slate-300">
+                    SVD Constructor
+                </label>
+                <p className="text-xs text-slate-500 mt-0.5">
+                    Build A = UΣV<sup>T</sup>
+                </p>
             </div>
 
             {/* V Rotation */}
@@ -126,9 +114,9 @@ export function SVDConstructor({ onMatrixChange, svd }: SVDConstructorProps) {
                     <span className="text-[10px] text-slate-500">First rotation</span>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
-                    <RotationSlider label="X" value={vRotX} onChange={setVRotX} color="text-red-400" />
-                    <RotationSlider label="Y" value={vRotY} onChange={setVRotY} color="text-green-400" />
-                    <RotationSlider label="Z" value={vRotZ} onChange={setVRotZ} color="text-blue-400" />
+                    <RotationSlider label="X" value={vRotX} onChange={handleVRotX} color="text-red-400" />
+                    <RotationSlider label="Y" value={vRotY} onChange={handleVRotY} color="text-green-400" />
+                    <RotationSlider label="Z" value={vRotZ} onChange={handleVRotZ} color="text-blue-400" />
                 </div>
             </div>
 
@@ -139,9 +127,9 @@ export function SVDConstructor({ onMatrixChange, svd }: SVDConstructorProps) {
                     <span className="text-[10px] text-slate-500">Scaling factors</span>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
-                    <ScaleSlider label="σ₁" value={sigmaX} onChange={setSigmaX} color="text-red-400" />
-                    <ScaleSlider label="σ₂" value={sigmaY} onChange={setSigmaY} color="text-green-400" />
-                    <ScaleSlider label="σ₃" value={sigmaZ} onChange={setSigmaZ} color="text-blue-400" />
+                    <ScaleSlider label="σ₁" value={sigmaX} onChange={handleSigmaX} color="text-red-400" />
+                    <ScaleSlider label="σ₂" value={sigmaY} onChange={handleSigmaY} color="text-green-400" />
+                    <ScaleSlider label="σ₃" value={sigmaZ} onChange={handleSigmaZ} color="text-blue-400" />
                 </div>
             </div>
 
@@ -152,9 +140,9 @@ export function SVDConstructor({ onMatrixChange, svd }: SVDConstructorProps) {
                     <span className="text-[10px] text-slate-500">Final rotation</span>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
-                    <RotationSlider label="X" value={uRotX} onChange={setURotX} color="text-red-400" />
-                    <RotationSlider label="Y" value={uRotY} onChange={setURotY} color="text-green-400" />
-                    <RotationSlider label="Z" value={uRotZ} onChange={setURotZ} color="text-blue-400" />
+                    <RotationSlider label="X" value={uRotX} onChange={handleURotX} color="text-red-400" />
+                    <RotationSlider label="Y" value={uRotY} onChange={handleURotY} color="text-green-400" />
+                    <RotationSlider label="Z" value={uRotZ} onChange={handleURotZ} color="text-blue-400" />
                 </div>
             </div>
         </div>

@@ -96,8 +96,8 @@ export function Sidebar({
                 </button>
             </div>
 
-            {/* Matrix Input Section - Both kept mounted, hidden via CSS to preserve state */}
-            <div className={inputMode === 'direct' ? '' : 'hidden'}>
+            {/* Matrix Input Section */}
+            {inputMode === 'direct' ? (
                 <div className="space-y-4">
                     <MatrixInput
                         matrix={matrix}
@@ -106,10 +106,9 @@ export function Sidebar({
                     />
                     <MatrixPresets onSelect={onMatrixChange} />
                 </div>
-            </div>
-            <div className={inputMode === 'constructor' ? '' : 'hidden'}>
+            ) : (
                 <SVDConstructor onMatrixChange={onMatrixChange} svd={svd} />
-            </div>
+            )}
 
             <hr className="border-slate-700/50" />
 
