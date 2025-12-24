@@ -312,13 +312,37 @@ export function getTransformationAtProgress(
         const t = p;
         return slerpMatrix(I, Vt, t);
     } else if (p <= 2) {
-        // Phase 2: Apply scaling - interpolate singular values from [1,1,1] to S
-        const t = p - 1;
-        const interpolatedS: Vector3 = [
-            lerp(1, S[0], t),
-            lerp(1, S[1], t),
-            lerp(1, S[2], t),
-        ];
+        // Phase 2: Apply scaling SEQUENTIALLY axis-by-axis
+        // This makes it visually clear that each σ scales one axis
+        // 1.0 → 1.33: Scale σ₁ (X-axis)
+        // 1.33 → 1.67: Scale σ₂ (Y-axis)
+        // 1.67 → 2.0: Scale σ₃ (Z-axis)
+
+        const t = p - 1; // 0 to 1 within scaling phase
+
+        let s1: number, s2: number, s3: number;
+
+        if (t <= 1 / 3) {
+            // Scale σ₁ first (0 to 1/3)
+            const localT = t * 3; // 0 to 1
+            s1 = lerp(1, S[0], localT);
+            s2 = 1;
+            s3 = 1;
+        } else if (t <= 2 / 3) {
+            // Scale σ₂ second (1/3 to 2/3)
+            const localT = (t - 1 / 3) * 3; // 0 to 1
+            s1 = S[0]; // Already scaled
+            s2 = lerp(1, S[1], localT);
+            s3 = 1;
+        } else {
+            // Scale σ₃ third (2/3 to 1)
+            const localT = (t - 2 / 3) * 3; // 0 to 1
+            s1 = S[0]; // Already scaled
+            s2 = S[1]; // Already scaled
+            s3 = lerp(1, S[2], localT);
+        }
+
+        const interpolatedS: Vector3 = [s1, s2, s3];
         const sigmaMatrix = createScalingMatrix(interpolatedS);
         // Apply interpolated scaling to V^T
         return multiplyMatrices(sigmaMatrix, Vt);

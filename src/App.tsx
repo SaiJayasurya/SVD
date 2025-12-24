@@ -132,7 +132,13 @@ function App() {
 
 function getStageLabel(progress: number): string {
   if (progress < 1) return progress === 0 ? 'Identity' : 'V^T Rotation';
-  if (progress < 2) return progress === 1 ? 'After V^T' : 'Σ Scaling';
+  if (progress < 2) {
+    if (progress === 1) return 'After V^T';
+    const t = progress - 1;
+    if (t <= 1 / 3) return 'Scaling σ₁';
+    if (t <= 2 / 3) return 'Scaling σ₂';
+    return 'Scaling σ₃';
+  }
   if (progress < 3) return progress === 2 ? 'After Σ' : 'U Rotation';
   return 'Complete (UΣV^T)';
 }

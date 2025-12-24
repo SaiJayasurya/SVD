@@ -24,7 +24,19 @@ function getProgressDescription(progress: number): string {
     if (progress < 1) {
         return progress === 0 ? 'Identity' : `Vᵀ Rotation (${Math.round(progress * 100)}%)`;
     } else if (progress < 2) {
-        return progress === 1 ? 'After Vᵀ' : `Σ Scaling (${Math.round((progress - 1) * 100)}%)`;
+        if (progress === 1) return 'After Vᵀ';
+        // Axis-by-axis scaling: σ₁ (1.0-1.33), σ₂ (1.33-1.67), σ₃ (1.67-2.0)
+        const t = progress - 1;
+        if (t <= 1 / 3) {
+            const pct = Math.round(t * 3 * 100);
+            return `Scaling σ₁ (${pct}%)`;
+        } else if (t <= 2 / 3) {
+            const pct = Math.round((t - 1 / 3) * 3 * 100);
+            return `Scaling σ₂ (${pct}%)`;
+        } else {
+            const pct = Math.round((t - 2 / 3) * 3 * 100);
+            return `Scaling σ₃ (${pct}%)`;
+        }
     } else if (progress < 3) {
         return progress === 2 ? 'After Σ' : `U Rotation (${Math.round((progress - 2) * 100)}%)`;
     }
@@ -68,8 +80,8 @@ export function AnimationSlider({
                             onClick={() => onChange(stage.value)}
                             title={`${stage.fullLabel}: ${stage.description}`}
                             className={`text-xs px-2.5 py-1 rounded-md font-medium transition-all ${highlightedStage === stage.value
-                                    ? 'bg-indigo-500/30 text-indigo-300 border border-indigo-500/50'
-                                    : 'text-slate-500 hover:text-slate-300 hover:bg-slate-700/50'
+                                ? 'bg-indigo-500/30 text-indigo-300 border border-indigo-500/50'
+                                : 'text-slate-500 hover:text-slate-300 hover:bg-slate-700/50'
                                 }`}
                         >
                             {stage.label}
@@ -95,8 +107,8 @@ export function AnimationSlider({
                     <button
                         onClick={onPlayPause}
                         className={`p-2 rounded-lg transition-all ${isPlaying
-                                ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30'
-                                : 'bg-green-500/20 text-green-400 hover:bg-green-500/30'
+                            ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30'
+                            : 'bg-green-500/20 text-green-400 hover:bg-green-500/30'
                             }`}
                         title={isPlaying ? 'Pause' : 'Play'}
                     >
@@ -133,8 +145,8 @@ export function AnimationSlider({
                             key={s}
                             onClick={() => onSpeedChange(s)}
                             className={`px-2 py-1 text-xs rounded-md font-medium transition-all ${speed === s
-                                    ? 'bg-indigo-500/30 text-indigo-300'
-                                    : 'bg-slate-700/30 text-slate-500 hover:text-slate-300'
+                                ? 'bg-indigo-500/30 text-indigo-300'
+                                : 'bg-slate-700/30 text-slate-500 hover:text-slate-300'
                                 }`}
                         >
                             {s}x
