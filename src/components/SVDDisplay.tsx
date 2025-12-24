@@ -12,7 +12,7 @@ interface SVDDisplayProps {
 }
 
 export function SVDDisplay({ svd, showExplanation = true }: SVDDisplayProps) {
-    const { U, S, V } = svd;
+    const { U, S } = svd;
 
     // Format matrix for LaTeX
     const formatMatrix = (m: number[][]): string => {

@@ -2,7 +2,7 @@
  * SVD 3D Visualization Application
  * Interactive visualization of Matrix Multiplication via Singular Value Decomposition
  */
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import './index.css';
 import type { Matrix3x3 } from './types';
 import { computeSVD } from './utils/svd';

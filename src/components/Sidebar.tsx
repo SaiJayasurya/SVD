@@ -6,7 +6,7 @@ import type { Matrix3x3, SVDResult } from '../types';
 import { MatrixInput } from './MatrixInput';
 import { MatrixPresets } from './MatrixPresets';
 import { SVDConstructor } from './SVDConstructor';
-import { AnimationSlider, useAnimation } from './AnimationSlider';
+import { AnimationSlider } from './AnimationSlider';
 import { SVDDisplay, SVDInfoBadge } from './SVDDisplay';
 
 interface SidebarProps {
@@ -86,8 +86,8 @@ export function Sidebar({
                 <button
                     onClick={() => setInputMode('direct')}
                     className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all ${inputMode === 'direct'
-                            ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/50'
-                            : 'bg-slate-700/30 text-slate-400 hover:text-slate-200'
+                        ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/50'
+                        : 'bg-slate-700/30 text-slate-400 hover:text-slate-200'
                         }`}
                 >
                     Direct Input
@@ -95,8 +95,8 @@ export function Sidebar({
                 <button
                     onClick={() => setInputMode('constructor')}
                     className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all ${inputMode === 'constructor'
-                            ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/50'
-                            : 'bg-slate-700/30 text-slate-400 hover:text-slate-200'
+                        ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/50'
+                        : 'bg-slate-700/30 text-slate-400 hover:text-slate-200'
                         }`}
                 >
                     SVD Constructor

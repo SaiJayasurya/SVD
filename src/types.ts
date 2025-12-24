@@ -21,12 +21,14 @@ export interface SVDResult {
 }
 
 /** Transformation state for animation */
-export enum TransformState {
-    ORIGINAL = 0,       // Identity
-    V_TRANSPOSE = 1,    // After V^T rotation
-    SIGMA = 2,          // After scaling
-    U_ROTATION = 3,     // After U rotation (final result)
-}
+export const TransformState = {
+    ORIGINAL: 0,       // Identity
+    V_TRANSPOSE: 1,    // After V^T rotation
+    SIGMA: 2,          // After scaling
+    U_ROTATION: 3,     // After U rotation (final result)
+} as const;
+
+export type TransformState = typeof TransformState[keyof typeof TransformState];
 
 /** Animation parameters */
 export interface AnimationParams {

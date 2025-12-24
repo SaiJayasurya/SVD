@@ -1,25 +1,25 @@
 /**
- * SVD calculation utilities using mathjs
+ * SVD calculation utilities using ml-matrix
  */
-import * as math from 'mathjs';
+import { Matrix, SingularValueDecomposition } from 'ml-matrix';
 import type { Matrix3x3, Vector3, SVDResult } from '../types';
 
 /**
  * Compute the Singular Value Decomposition of a 3x3 matrix
  * Returns U, S (singular values), V, and V^T
  */
-export function computeSVD(matrix: Matrix3x3): SVDResult {
+export function computeSVD(inputMatrix: Matrix3x3): SVDResult {
     try {
-        // Use mathjs to compute SVD
-        const result = math.svd(matrix);
+        // Create ml-matrix Matrix from input
+        const m = new Matrix(inputMatrix);
 
-        // Extract U, S, V from the result
-        const U = result.U.toArray() as Matrix3x3;
-        const S = result.S.toArray() as number[];
-        const V = result.V.toArray() as Matrix3x3;
+        // Compute SVD
+        const svd = new SingularValueDecomposition(m, { autoTranspose: true });
 
-        // Compute V^T (transpose of V)
-        const Vt = transposeMatrix(V);
+        // Extract U, S, V
+        const U = svd.leftSingularVectors.to2DArray() as Matrix3x3;
+        const S = svd.diagonal as Vector3;
+        const V = svd.rightSingularVectors.to2DArray() as Matrix3x3;
 
         // Ensure U and V are proper rotation matrices (det = 1)
         // If det is -1, flip a column to make it a proper rotation
@@ -30,16 +30,16 @@ export function computeSVD(matrix: Matrix3x3): SVDResult {
         const correctedV = detV < 0 ? flipColumn(V, 2) : V;
         const correctedVt = transposeMatrix(correctedV);
 
-        // If we flipped, we need to adjust the corresponding singular value
+        // Ensure singular values are positive
         const correctedS: Vector3 = [
-            S[0] ?? 0,
-            S[1] ?? 0,
-            (detU < 0 !== detV < 0) ? -(S[2] ?? 0) : (S[2] ?? 0)
+            Math.abs(S[0] ?? 0),
+            Math.abs(S[1] ?? 0),
+            Math.abs(S[2] ?? 0),
         ];
 
         return {
             U: correctedU,
-            S: correctedS.map(v => Math.abs(v)) as Vector3,
+            S: correctedS,
             V: correctedV,
             Vt: correctedVt,
         };

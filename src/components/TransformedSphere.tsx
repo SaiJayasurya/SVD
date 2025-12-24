@@ -2,7 +2,7 @@
  * TransformedSphere - A UV-mapped sphere with RGB coloring to track rotation
  * The sphere's vertices are transformed according to the current SVD progress
  */
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Matrix3x3 } from '../types';
@@ -53,6 +53,16 @@ export function TransformedSphere({
         return { basePositions: posArray, colors: colorArray };
     }, [radius, segments]);
 
+    // Set up colors on the geometry after it's created
+    useEffect(() => {
+        if (geometryRef.current) {
+            geometryRef.current.setAttribute(
+                'color',
+                new THREE.BufferAttribute(colors, 3)
+            );
+        }
+    }, [colors]);
+
     // Apply transformation to vertices
     useFrame(() => {
         if (!geometryRef.current) return;
@@ -79,14 +89,7 @@ export function TransformedSphere({
 
     return (
         <mesh ref={meshRef}>
-            <sphereGeometry ref={geometryRef} args={[radius, segments, segments]}>
-                <bufferAttribute
-                    attach="attributes-color"
-                    array={colors}
-                    count={colors.length / 3}
-                    itemSize={3}
-                />
-            </sphereGeometry>
+            <sphereGeometry ref={geometryRef} args={[radius, segments, segments]} />
             <meshStandardMaterial
                 vertexColors
                 transparent
@@ -117,6 +120,7 @@ export function IsoSpherePoints({
     pointSize = 0.03,
 }: IsoSpherePointsProps) {
     const pointsRef = useRef<THREE.Points>(null);
+    const geometryRef = useRef<THREE.BufferGeometry>(null);
 
     // Generate icosphere-like points
     const { basePositions, colors } = useMemo(() => {
@@ -138,11 +142,27 @@ export function IsoSpherePoints({
         return { basePositions: new Float32Array(positions), colors: colorArray };
     }, [radius, segments]);
 
-    useFrame(() => {
-        if (!pointsRef.current) return;
+    // Set up geometry attributes after creation
+    useEffect(() => {
+        if (geometryRef.current) {
+            geometryRef.current.setAttribute(
+                'position',
+                new THREE.BufferAttribute(new Float32Array(basePositions), 3)
+            );
+            geometryRef.current.setAttribute(
+                'color',
+                new THREE.BufferAttribute(colors, 3)
+            );
+        }
+    }, [basePositions, colors]);
 
-        const geo = pointsRef.current.geometry;
-        const positions = geo.attributes.position.array as Float32Array;
+    useFrame(() => {
+        if (!geometryRef.current) return;
+
+        const posAttr = geometryRef.current.attributes.position;
+        if (!posAttr) return;
+
+        const positions = posAttr.array as Float32Array;
 
         for (let i = 0; i < basePositions.length; i += 3) {
             const original: [number, number, number] = [
@@ -158,25 +178,12 @@ export function IsoSpherePoints({
             positions[i + 2] = transformed[2];
         }
 
-        geo.attributes.position.needsUpdate = true;
+        posAttr.needsUpdate = true;
     });
 
     return (
         <points ref={pointsRef}>
-            <bufferGeometry>
-                <bufferAttribute
-                    attach="attributes-position"
-                    array={basePositions}
-                    count={basePositions.length / 3}
-                    itemSize={3}
-                />
-                <bufferAttribute
-                    attach="attributes-color"
-                    array={colors}
-                    count={colors.length / 3}
-                    itemSize={3}
-                />
-            </bufferGeometry>
+            <bufferGeometry ref={geometryRef} />
             <pointsMaterial
                 size={pointSize}
                 vertexColors
