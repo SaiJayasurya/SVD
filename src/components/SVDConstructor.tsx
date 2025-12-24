@@ -1,8 +1,8 @@
 /**
- * SVDConstructor - Build a matrix by defining SVD components manually
+ * SVDConstructor - Build a matrix by defining SVD components with full rotation control
  */
 import { useState, useEffect, useCallback } from 'react';
-import type { Matrix3x3, Vector3 } from '../types';
+import type { Matrix3x3 } from '../types';
 import {
     createRotationMatrix,
     createScalingMatrix,
@@ -15,162 +15,145 @@ interface SVDConstructorProps {
 }
 
 export function SVDConstructor({ onMatrixChange }: SVDConstructorProps) {
-    // Rotation angles (in degrees for UI)
-    const [angleV, setAngleV] = useState(0);
-    const [angleU, setAngleU] = useState(0);
-
-    // Rotation axes (using Euler-like XYZ selection)
-    const [axisVSelect, setAxisVSelect] = useState<'x' | 'y' | 'z'>('z');
-    const [axisUSelect, setAxisUSelect] = useState<'x' | 'y' | 'z'>('z');
+    // V Rotation - 3 angles (Euler-like)
+    const [vRotX, setVRotX] = useState(0);
+    const [vRotY, setVRotY] = useState(0);
+    const [vRotZ, setVRotZ] = useState(45);
 
     // Singular values (scale factors)
-    const [sigmaX, setSigmaX] = useState(1);
+    const [sigmaX, setSigmaX] = useState(2);
     const [sigmaY, setSigmaY] = useState(1);
-    const [sigmaZ, setSigmaZ] = useState(1);
+    const [sigmaZ, setSigmaZ] = useState(0.5);
 
-    const getAxisVector = useCallback((axis: 'x' | 'y' | 'z'): Vector3 => {
-        switch (axis) {
-            case 'x': return [1, 0, 0];
-            case 'y': return [0, 1, 0];
-            case 'z': return [0, 0, 1];
-        }
+    // U Rotation - 3 angles (Euler-like)
+    const [uRotX, setURotX] = useState(0);
+    const [uRotY, setURotY] = useState(0);
+    const [uRotZ, setURotZ] = useState(30);
+
+    // Combine rotations: R = Rz * Ry * Rx
+    const combineRotations = useCallback((rx: number, ry: number, rz: number): Matrix3x3 => {
+        const Rx = createRotationMatrix([1, 0, 0], (rx * Math.PI) / 180);
+        const Ry = createRotationMatrix([0, 1, 0], (ry * Math.PI) / 180);
+        const Rz = createRotationMatrix([0, 0, 1], (rz * Math.PI) / 180);
+        return multiplyMatrices(Rz, multiplyMatrices(Ry, Rx));
     }, []);
 
     // Construct the matrix A = U * Σ * V^T
     useEffect(() => {
-        const axisV = getAxisVector(axisVSelect);
-        const axisU = getAxisVector(axisUSelect);
-
-        const V = createRotationMatrix(axisV, (angleV * Math.PI) / 180);
+        const V = combineRotations(vRotX, vRotY, vRotZ);
         const Vt = transposeMatrix(V);
         const Sigma = createScalingMatrix([sigmaX, sigmaY, sigmaZ]);
-        const U = createRotationMatrix(axisU, (angleU * Math.PI) / 180);
+        const U = combineRotations(uRotX, uRotY, uRotZ);
 
         // A = U * Σ * V^T
         const SigmaVt = multiplyMatrices(Sigma, Vt);
         const A = multiplyMatrices(U, SigmaVt);
 
         onMatrixChange(A);
-    }, [angleV, angleU, axisVSelect, axisUSelect, sigmaX, sigmaY, sigmaZ, onMatrixChange, getAxisVector]);
+    }, [vRotX, vRotY, vRotZ, uRotX, uRotY, uRotZ, sigmaX, sigmaY, sigmaZ, onMatrixChange, combineRotations]);
 
     return (
         <div className="space-y-4">
-            <label className="block text-sm font-medium text-slate-300">
-                SVD Constructor
-            </label>
-
-            <p className="text-xs text-slate-400">
-                Build A = UΣV<sup>T</sup> by defining each component
-            </p>
+            <div>
+                <label className="block text-sm font-medium text-slate-300">
+                    SVD Constructor
+                </label>
+                <p className="text-xs text-slate-500 mt-0.5">
+                    Build A = UΣV<sup>T</sup> by defining each component
+                </p>
+            </div>
 
             {/* V Rotation */}
-            <div className="space-y-2">
+            <div className="space-y-2 p-3 bg-slate-800/30 rounded-lg">
                 <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-400">V Rotation (θ₁)</span>
-                    <span className="text-xs font-mono text-indigo-400">{angleV}°</span>
+                    <span className="text-sm font-medium text-cyan-400">V Rotation</span>
+                    <span className="text-[10px] text-slate-500">First rotation</span>
                 </div>
-                <div className="flex gap-2">
-                    <input
-                        type="range"
-                        min="-180"
-                        max="180"
-                        value={angleV}
-                        onChange={(e) => setAngleV(Number(e.target.value))}
-                        className="slider-track flex-1"
-                    />
-                    <select
-                        value={axisVSelect}
-                        onChange={(e) => setAxisVSelect(e.target.value as 'x' | 'y' | 'z')}
-                        className="bg-slate-700 text-white text-xs rounded px-2 py-1 border border-slate-600"
-                    >
-                        <option value="x">X</option>
-                        <option value="y">Y</option>
-                        <option value="z">Z</option>
-                    </select>
+                <div className="grid grid-cols-3 gap-2">
+                    <RotationSlider label="X" value={vRotX} onChange={setVRotX} color="text-red-400" />
+                    <RotationSlider label="Y" value={vRotY} onChange={setVRotY} color="text-green-400" />
+                    <RotationSlider label="Z" value={vRotZ} onChange={setVRotZ} color="text-blue-400" />
                 </div>
             </div>
 
             {/* Singular Values (Σ) */}
-            <div className="space-y-2">
-                <span className="text-xs text-slate-400">Singular Values (σ₁, σ₂, σ₃)</span>
-
+            <div className="space-y-2 p-3 bg-slate-800/30 rounded-lg">
+                <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-amber-400">Σ Singular Values</span>
+                    <span className="text-[10px] text-slate-500">Scaling factors</span>
+                </div>
                 <div className="grid grid-cols-3 gap-2">
-                    <div className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                            <span className="text-red-400">σ₁</span>
-                            <span className="font-mono">{sigmaX.toFixed(2)}</span>
-                        </div>
-                        <input
-                            type="range"
-                            min="0"
-                            max="3"
-                            step="0.1"
-                            value={sigmaX}
-                            onChange={(e) => setSigmaX(Number(e.target.value))}
-                            className="slider-track w-full"
-                        />
-                    </div>
-
-                    <div className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                            <span className="text-green-400">σ₂</span>
-                            <span className="font-mono">{sigmaY.toFixed(2)}</span>
-                        </div>
-                        <input
-                            type="range"
-                            min="0"
-                            max="3"
-                            step="0.1"
-                            value={sigmaY}
-                            onChange={(e) => setSigmaY(Number(e.target.value))}
-                            className="slider-track w-full"
-                        />
-                    </div>
-
-                    <div className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                            <span className="text-blue-400">σ₃</span>
-                            <span className="font-mono">{sigmaZ.toFixed(2)}</span>
-                        </div>
-                        <input
-                            type="range"
-                            min="0"
-                            max="3"
-                            step="0.1"
-                            value={sigmaZ}
-                            onChange={(e) => setSigmaZ(Number(e.target.value))}
-                            className="slider-track w-full"
-                        />
-                    </div>
+                    <ScaleSlider label="σ₁" value={sigmaX} onChange={setSigmaX} color="text-red-400" />
+                    <ScaleSlider label="σ₂" value={sigmaY} onChange={setSigmaY} color="text-green-400" />
+                    <ScaleSlider label="σ₃" value={sigmaZ} onChange={setSigmaZ} color="text-blue-400" />
                 </div>
             </div>
 
             {/* U Rotation */}
-            <div className="space-y-2">
+            <div className="space-y-2 p-3 bg-slate-800/30 rounded-lg">
                 <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-400">U Rotation (θ₂)</span>
-                    <span className="text-xs font-mono text-purple-400">{angleU}°</span>
+                    <span className="text-sm font-medium text-purple-400">U Rotation</span>
+                    <span className="text-[10px] text-slate-500">Final rotation</span>
                 </div>
-                <div className="flex gap-2">
-                    <input
-                        type="range"
-                        min="-180"
-                        max="180"
-                        value={angleU}
-                        onChange={(e) => setAngleU(Number(e.target.value))}
-                        className="slider-track flex-1"
-                    />
-                    <select
-                        value={axisUSelect}
-                        onChange={(e) => setAxisUSelect(e.target.value as 'x' | 'y' | 'z')}
-                        className="bg-slate-700 text-white text-xs rounded px-2 py-1 border border-slate-600"
-                    >
-                        <option value="x">X</option>
-                        <option value="y">Y</option>
-                        <option value="z">Z</option>
-                    </select>
+                <div className="grid grid-cols-3 gap-2">
+                    <RotationSlider label="X" value={uRotX} onChange={setURotX} color="text-red-400" />
+                    <RotationSlider label="Y" value={uRotY} onChange={setURotY} color="text-green-400" />
+                    <RotationSlider label="Z" value={uRotZ} onChange={setURotZ} color="text-blue-400" />
                 </div>
             </div>
+        </div>
+    );
+}
+
+interface RotationSliderProps {
+    label: string;
+    value: number;
+    onChange: (value: number) => void;
+    color: string;
+}
+
+function RotationSlider({ label, value, onChange, color }: RotationSliderProps) {
+    return (
+        <div className="space-y-1">
+            <div className="flex justify-between items-center text-xs">
+                <span className={color}>{label}</span>
+                <span className="font-mono text-slate-400">{value}°</span>
+            </div>
+            <input
+                type="range"
+                min="-180"
+                max="180"
+                value={value}
+                onChange={(e) => onChange(Number(e.target.value))}
+                className="slider-track w-full"
+            />
+        </div>
+    );
+}
+
+interface ScaleSliderProps {
+    label: string;
+    value: number;
+    onChange: (value: number) => void;
+    color: string;
+}
+
+function ScaleSlider({ label, value, onChange, color }: ScaleSliderProps) {
+    return (
+        <div className="space-y-1">
+            <div className="flex justify-between items-center text-xs">
+                <span className={color}>{label}</span>
+                <span className="font-mono text-slate-400">{value.toFixed(1)}</span>
+            </div>
+            <input
+                type="range"
+                min="0"
+                max="3"
+                step="0.1"
+                value={value}
+                onChange={(e) => onChange(Number(e.target.value))}
+                className="slider-track w-full"
+            />
         </div>
     );
 }

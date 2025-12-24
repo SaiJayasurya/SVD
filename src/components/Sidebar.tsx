@@ -1,5 +1,5 @@
 /**
- * Sidebar - Compact container for all UI controls
+ * Sidebar - Balanced container for all UI controls
  */
 import { useState } from 'react';
 import type { Matrix3x3, SVDResult } from '../types';
@@ -65,31 +65,31 @@ export function Sidebar({
     const [showSVDDetails, setShowSVDDetails] = useState(false);
 
     return (
-        <div className="w-80 h-full overflow-y-auto glass-card flex flex-col gap-4 p-4">
-            {/* Header - Compact */}
+        <div className="w-[22rem] h-full overflow-y-auto glass-card flex flex-col gap-5 p-5">
+            {/* Header */}
             <div className="flex items-center justify-between">
-                <h1 className="text-lg font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
+                <h1 className="text-xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
                     SVD Visualizer
                 </h1>
                 <SVDInfoBadge svd={svd} />
             </div>
 
-            {/* Input Mode Tabs - Compact */}
-            <div className="flex gap-1">
+            {/* Input Mode Tabs */}
+            <div className="flex gap-2">
                 <button
                     onClick={() => setInputMode('direct')}
-                    className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-medium transition-all ${inputMode === 'direct'
-                            ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/50'
-                            : 'bg-slate-700/30 text-slate-400 hover:text-slate-200'
+                    className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all ${inputMode === 'direct'
+                        ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/50'
+                        : 'bg-slate-700/30 text-slate-400 hover:text-slate-200'
                         }`}
                 >
                     Matrix
                 </button>
                 <button
                     onClick={() => setInputMode('constructor')}
-                    className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-medium transition-all ${inputMode === 'constructor'
-                            ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/50'
-                            : 'bg-slate-700/30 text-slate-400 hover:text-slate-200'
+                    className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all ${inputMode === 'constructor'
+                        ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/50'
+                        : 'bg-slate-700/30 text-slate-400 hover:text-slate-200'
                         }`}
                 >
                     Constructor
@@ -98,7 +98,7 @@ export function Sidebar({
 
             {/* Matrix Input Section */}
             {inputMode === 'direct' ? (
-                <div className="space-y-3">
+                <div className="space-y-4">
                     <MatrixInput
                         matrix={matrix}
                         onChange={onMatrixChange}
@@ -125,10 +125,10 @@ export function Sidebar({
 
             <hr className="border-slate-700/50" />
 
-            {/* Display Options - Icon-based inline */}
+            {/* Display Options */}
             <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-400">Display</span>
-                <div className="flex gap-1">
+                <span className="text-sm font-medium text-slate-300">Display</span>
+                <div className="flex gap-1.5">
                     <IconToggle
                         icon={<SphereIcon />}
                         tooltip="Sphere"
@@ -170,7 +170,7 @@ export function Sidebar({
 
             <hr className="border-slate-700/50" />
 
-            {/* SVD Display - Collapsible for space */}
+            {/* SVD Display - Collapsible */}
             <div>
                 <button
                     onClick={() => setShowSVDDetails(!showSVDDetails)}
@@ -178,7 +178,7 @@ export function Sidebar({
                 >
                     <span>SVD Decomposition</span>
                     <svg
-                        className={`w-4 h-4 transition-transform ${showSVDDetails ? 'rotate-180' : ''}`}
+                        className={`w-5 h-5 transition-transform ${showSVDDetails ? 'rotate-180' : ''}`}
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -192,15 +192,10 @@ export function Sidebar({
                         <SVDDisplay svd={svd} showExplanation />
                     </div>
                 ) : (
-                    <div className="mt-2">
+                    <div className="mt-3">
                         <SVDDisplay svd={svd} compact />
                     </div>
                 )}
-            </div>
-
-            {/* Footer */}
-            <div className="mt-auto pt-2 text-center text-[10px] text-slate-500">
-                <p>Drag to rotate • Scroll to zoom</p>
             </div>
         </div>
     );
@@ -219,9 +214,9 @@ function IconToggle({ icon, tooltip, checked, onChange }: IconToggleProps) {
         <button
             onClick={() => onChange(!checked)}
             title={tooltip}
-            className={`p-1.5 rounded transition-all ${checked
-                    ? 'bg-indigo-500/30 text-indigo-300'
-                    : 'bg-slate-700/30 text-slate-500 hover:text-slate-300'
+            className={`p-2 rounded-lg transition-all ${checked
+                ? 'bg-indigo-500/30 text-indigo-300'
+                : 'bg-slate-700/30 text-slate-500 hover:text-slate-300'
                 }`}
         >
             {icon}
@@ -229,10 +224,10 @@ function IconToggle({ icon, tooltip, checked, onChange }: IconToggleProps) {
     );
 }
 
-// Icons
+// Icons - slightly larger (w-5 h-5)
 function SphereIcon() {
     return (
-        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
             <circle cx="12" cy="12" r="9" />
             <ellipse cx="12" cy="12" rx="9" ry="4" />
             <path d="M12 3v18" />
@@ -242,19 +237,19 @@ function SphereIcon() {
 
 function PointsIcon() {
     return (
-        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="6" cy="6" r="2" />
-            <circle cx="18" cy="6" r="2" />
-            <circle cx="6" cy="18" r="2" />
-            <circle cx="18" cy="18" r="2" />
-            <circle cx="12" cy="12" r="2" />
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="6" cy="6" r="2.5" />
+            <circle cx="18" cy="6" r="2.5" />
+            <circle cx="6" cy="18" r="2.5" />
+            <circle cx="18" cy="18" r="2.5" />
+            <circle cx="12" cy="12" r="2.5" />
         </svg>
     );
 }
 
 function TraceIcon() {
     return (
-        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
             <path d="M4 12 Q12 4, 20 12" strokeDasharray="2 2" />
             <path d="M4 12 Q12 20, 20 12" />
         </svg>
@@ -263,7 +258,7 @@ function TraceIcon() {
 
 function BoxIcon() {
     return (
-        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
             <rect x="4" y="4" width="16" height="16" />
             <path d="M4 4 L10 10 M20 4 L14 10 M4 20 L10 14 M20 20 L14 14" />
         </svg>
@@ -272,16 +267,16 @@ function BoxIcon() {
 
 function AxesIcon() {
     return (
-        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M12 20 V4 M12 4 L9 7 M12 4 L15 7" className="text-green-400" stroke="currentColor" />
-            <path d="M4 12 H20 M20 12 L17 9 M20 12 L17 15" className="text-red-400" stroke="currentColor" />
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 20 V4 M12 4 L9 7 M12 4 L15 7" />
+            <path d="M4 12 H20 M20 12 L17 9 M20 12 L17 15" />
         </svg>
     );
 }
 
 function WireframeIcon() {
     return (
-        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
             <polygon points="12,2 22,8 22,16 12,22 2,16 2,8" />
             <path d="M12 2 V22 M2 8 L22 16 M22 8 L2 16" />
         </svg>

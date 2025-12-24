@@ -9,6 +9,7 @@ import { computeSVD } from './utils/svd';
 import { SVDScene } from './components/SVDScene';
 import { Sidebar } from './components/Sidebar';
 import { useAnimation } from './components/AnimationSlider';
+import { IntroModal, useIntroModal } from './components/IntroModal';
 
 // Default matrix (slight shear for interesting visualization)
 const DEFAULT_MATRIX: Matrix3x3 = [
@@ -35,10 +36,13 @@ function App() {
     handleReset,
   } = useAnimation(0);
 
-  // Display options
+  // Intro modal
+  const { showIntro, closeIntro, openIntro } = useIntroModal();
+
+  // Display options - good defaults: everything except trace lines and wireframe
   const [showSphere, setShowSphere] = useState(true);
   const [showPoints, setShowPoints] = useState(true);
-  const [showTraceLines, setShowTraceLines] = useState(true);
+  const [showTraceLines, setShowTraceLines] = useState(false);
   const [showBoundingBox, setShowBoundingBox] = useState(true);
   const [showAxes, setShowAxes] = useState(true);
   const [wireframeMode, setWireframeMode] = useState(false);
@@ -55,6 +59,9 @@ function App() {
 
   return (
     <div className="w-full h-full flex">
+      {/* Intro Modal */}
+      {showIntro && <IntroModal onClose={closeIntro} />}
+
       {/* 3D Scene */}
       <div className="flex-1 relative">
         <SVDScene
@@ -77,7 +84,18 @@ function App() {
           </div>
         </div>
 
-        {/* Keyboard shortcuts hint */}
+        {/* Help button to reopen intro */}
+        <button
+          onClick={openIntro}
+          className="absolute top-4 right-4 glass p-2 rounded-lg hover:bg-slate-700/50 transition-colors"
+          title="About SVD Visualizer"
+        >
+          <svg className="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </button>
+
+        {/* Controls hint */}
         <div className="absolute bottom-4 left-4 glass px-4 py-2 rounded-lg text-xs text-slate-500">
           <span className="text-slate-400">Controls:</span> Drag to rotate • Scroll to zoom
         </div>
@@ -113,9 +131,9 @@ function App() {
 }
 
 function getStageLabel(progress: number): string {
-  if (progress < 1) return 'Original → V^T';
-  if (progress < 2) return 'V^T → Σ';
-  if (progress < 3) return 'Σ → U';
+  if (progress < 1) return progress === 0 ? 'Identity' : 'V^T Rotation';
+  if (progress < 2) return progress === 1 ? 'After V^T' : 'Σ Scaling';
+  if (progress < 3) return progress === 2 ? 'After Σ' : 'U Rotation';
   return 'Complete (UΣV^T)';
 }
 

@@ -1,5 +1,5 @@
 /**
- * AnimationSlider - Compact slider to scrub through transformation states
+ * AnimationSlider - Slider to scrub through transformation states
  */
 import { useState, useEffect, useCallback } from 'react';
 
@@ -14,11 +14,22 @@ interface AnimationSliderProps {
 }
 
 const STAGE_LABELS = [
-    { value: 0, label: 'I', fullLabel: 'Original', description: 'Identity' },
-    { value: 1, label: 'Vᵀ', fullLabel: 'V^T', description: 'First Rotation' },
-    { value: 2, label: 'Σ', fullLabel: 'Σ', description: 'Scaling' },
-    { value: 3, label: 'U', fullLabel: 'U', description: 'Final Rotation' },
+    { value: 0, label: 'I', fullLabel: 'Original', description: 'Identity', next: 'Vᵀ Rotation' },
+    { value: 1, label: 'Vᵀ', fullLabel: 'V^T', description: 'First Rotation', next: 'Σ Scaling' },
+    { value: 2, label: 'Σ', fullLabel: 'Σ', description: 'Scaling', next: 'U Rotation' },
+    { value: 3, label: 'U', fullLabel: 'U', description: 'Final Rotation', next: 'Complete' },
 ];
+
+function getProgressDescription(progress: number): string {
+    if (progress < 1) {
+        return progress === 0 ? 'Identity' : `Vᵀ Rotation (${Math.round(progress * 100)}%)`;
+    } else if (progress < 2) {
+        return progress === 1 ? 'After Vᵀ' : `Σ Scaling (${Math.round((progress - 1) * 100)}%)`;
+    } else if (progress < 3) {
+        return progress === 2 ? 'After Σ' : `U Rotation (${Math.round((progress - 2) * 100)}%)`;
+    }
+    return 'Complete (A = UΣVᵀ)';
+}
 
 export function AnimationSlider({
     progress,
@@ -29,30 +40,35 @@ export function AnimationSlider({
     speed,
     onSpeedChange,
 }: AnimationSliderProps) {
-    const currentStage = Math.floor(Math.min(progress, 2.99));
-    const currentLabel = STAGE_LABELS[currentStage];
+    // Get which stage button should be highlighted (the target/completed stage)
+    const highlightedStage = progress >= 3 ? 3 : progress >= 2 ? 2 : progress >= 1 ? 1 : 0;
 
     return (
-        <div className="space-y-2">
+        <div className="space-y-3">
             <div className="flex items-center justify-between">
-                <label className="text-xs font-medium text-slate-400">
+                <label className="text-sm font-medium text-slate-300">
                     Progress
                 </label>
-                <span className="text-[10px] font-mono text-indigo-400">
-                    {progress.toFixed(2)}/3 • {currentLabel?.description}
+                <span className="text-xs font-mono text-indigo-400">
+                    {progress.toFixed(2)}/3
                 </span>
+            </div>
+
+            {/* Stage description - shows what's currently happening */}
+            <div className="text-center text-xs text-slate-400 bg-slate-800/30 rounded-md py-1.5">
+                {getProgressDescription(progress)}
             </div>
 
             {/* Stage markers + slider */}
             <div className="relative">
-                <div className="flex justify-between mb-1">
+                <div className="flex justify-between mb-2">
                     {STAGE_LABELS.map((stage) => (
                         <button
                             key={stage.value}
                             onClick={() => onChange(stage.value)}
                             title={`${stage.fullLabel}: ${stage.description}`}
-                            className={`text-[10px] px-1.5 py-0.5 rounded transition-all ${currentStage === stage.value
-                                    ? 'bg-indigo-500/30 text-indigo-300'
+                            className={`text-xs px-2.5 py-1 rounded-md font-medium transition-all ${highlightedStage === stage.value
+                                    ? 'bg-indigo-500/30 text-indigo-300 border border-indigo-500/50'
                                     : 'text-slate-500 hover:text-slate-300 hover:bg-slate-700/50'
                                 }`}
                         >
@@ -72,47 +88,51 @@ export function AnimationSlider({
                 />
             </div>
 
-            {/* Playback controls - compact */}
+            {/* Playback controls */}
             <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-2">
+                    {/* Play/Pause button */}
                     <button
                         onClick={onPlayPause}
-                        className={`p-1.5 rounded-lg transition-all ${isPlaying
-                                ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
+                        className={`p-2 rounded-lg transition-all ${isPlaying
+                                ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30'
                                 : 'bg-green-500/20 text-green-400 hover:bg-green-500/30'
                             }`}
                         title={isPlaying ? 'Pause' : 'Play'}
                     >
                         {isPlaying ? (
-                            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                                 <rect x="5" y="4" width="4" height="12" rx="1" />
                                 <rect x="11" y="4" width="4" height="12" rx="1" />
                             </svg>
                         ) : (
-                            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                                 <path d="M6.5 4.5 L15.5 10 L6.5 15.5 Z" />
                             </svg>
                         )}
                     </button>
 
+                    {/* Reset button - simpler icon */}
                     <button
                         onClick={onReset}
-                        className="p-1.5 rounded-lg bg-slate-700/50 text-slate-400 hover:text-slate-200 hover:bg-slate-600/50 transition-all"
-                        title="Reset"
+                        className="p-2 rounded-lg bg-slate-700/50 text-slate-400 hover:text-slate-200 hover:bg-slate-600/50 transition-all"
+                        title="Reset to start"
                     >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M3 12a9 9 0 109-9M3 12V3m0 9h9" />
+                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M4 4a1 1 0 011 1v3.586l2.293-2.293a1 1 0 011.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L3 8.586V5a1 1 0 011-1z" transform="translate(10, 0) scale(-1, 1) translate(-10, 0) rotate(-45, 10, 10)" />
+                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm0-2a6 6 0 100-12 6 6 0 000 12z" clipRule="evenodd" />
                         </svg>
                     </button>
                 </div>
 
-                {/* Speed control - compact */}
-                <div className="flex items-center gap-1">
+                {/* Speed control */}
+                <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-slate-400">Speed:</span>
                     {[0.5, 1, 2].map((s) => (
                         <button
                             key={s}
                             onClick={() => onSpeedChange(s)}
-                            className={`px-1.5 py-0.5 text-[10px] rounded transition-all ${speed === s
+                            className={`px-2 py-1 text-xs rounded-md font-medium transition-all ${speed === s
                                     ? 'bg-indigo-500/30 text-indigo-300'
                                     : 'bg-slate-700/30 text-slate-500 hover:text-slate-300'
                                 }`}
@@ -134,7 +154,6 @@ export function useAnimation(initialProgress: number = 0) {
     const [isPlaying, setIsPlaying] = useState(false);
     const [speed, setSpeed] = useState(1);
 
-    // Animation loop
     useEffect(() => {
         if (!isPlaying) return;
 
@@ -155,7 +174,6 @@ export function useAnimation(initialProgress: number = 0) {
         };
 
         const intervalId = setInterval(animate, 16);
-
         return () => clearInterval(intervalId);
     }, [isPlaying, speed, progress]);
 
