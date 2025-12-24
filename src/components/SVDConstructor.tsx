@@ -1,8 +1,8 @@
 /**
  * SVDConstructor - Build a matrix by defining SVD components with full rotation control
- * Syncs with current matrix's SVD when switching tabs
+ * Maintains its own state independently. User can manually sync from current matrix.
  */
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import type { Matrix3x3, SVDResult } from '../types';
 import {
     createRotationMatrix,
@@ -21,15 +21,11 @@ interface SVDConstructorProps {
  * Returns angles in degrees
  */
 function matrixToEulerAngles(m: Matrix3x3): { rx: number; ry: number; rz: number } {
-    // For rotation matrix R = Rz * Ry * Rx (our convention)
-    // Extract Euler angles using standard decomposition
     let rx: number, ry: number, rz: number;
 
-    // Check for gimbal lock (when cos(ry) ≈ 0)
     const sy = -m[2][0];
 
     if (Math.abs(sy) > 0.9999) {
-        // Gimbal lock: ry ≈ ±90°
         ry = Math.asin(Math.max(-1, Math.min(1, sy)));
         rz = Math.atan2(-m[0][1], m[1][1]);
         rx = 0;
@@ -39,7 +35,6 @@ function matrixToEulerAngles(m: Matrix3x3): { rx: number; ry: number; rz: number
         rz = Math.atan2(m[1][0], m[0][0]);
     }
 
-    // Convert to degrees
     return {
         rx: rx * 180 / Math.PI,
         ry: ry * 180 / Math.PI,
@@ -63,34 +58,23 @@ export function SVDConstructor({ onMatrixChange, svd }: SVDConstructorProps) {
     const [uRotY, setURotY] = useState(0);
     const [uRotZ, setURotZ] = useState(30);
 
-    // Track if we've synced from SVD prop to avoid loops
-    const hasSyncedRef = useRef(false);
-    const isFirstMountRef = useRef(true);
+    // Manual sync from current SVD
+    const syncFromSVD = useCallback(() => {
+        if (!svd) return;
 
-    // Initialize from SVD prop on first mount (when switching tabs)
-    useEffect(() => {
-        if (svd && isFirstMountRef.current) {
-            isFirstMountRef.current = false;
+        const vAngles = matrixToEulerAngles(svd.V);
+        setVRotX(Math.round(vAngles.rx));
+        setVRotY(Math.round(vAngles.ry));
+        setVRotZ(Math.round(vAngles.rz));
 
-            // Extract V rotation from V matrix (not Vt)
-            const vAngles = matrixToEulerAngles(svd.V);
-            setVRotX(Math.round(vAngles.rx));
-            setVRotY(Math.round(vAngles.ry));
-            setVRotZ(Math.round(vAngles.rz));
+        setSigmaX(svd.S[0]);
+        setSigmaY(svd.S[1]);
+        setSigmaZ(svd.S[2]);
 
-            // Extract singular values
-            setSigmaX(svd.S[0]);
-            setSigmaY(svd.S[1]);
-            setSigmaZ(svd.S[2]);
-
-            // Extract U rotation
-            const uAngles = matrixToEulerAngles(svd.U);
-            setURotX(Math.round(uAngles.rx));
-            setURotY(Math.round(uAngles.ry));
-            setURotZ(Math.round(uAngles.rz));
-
-            hasSyncedRef.current = true;
-        }
+        const uAngles = matrixToEulerAngles(svd.U);
+        setURotX(Math.round(uAngles.rx));
+        setURotY(Math.round(uAngles.ry));
+        setURotZ(Math.round(uAngles.rz));
     }, [svd]);
 
     // Combine rotations: R = Rz * Ry * Rx
@@ -103,12 +87,6 @@ export function SVDConstructor({ onMatrixChange, svd }: SVDConstructorProps) {
 
     // Construct the matrix A = U * Σ * V^T
     useEffect(() => {
-        // Skip the first effect if we just synced from prop
-        if (hasSyncedRef.current) {
-            hasSyncedRef.current = false;
-            return;
-        }
-
         const V = combineRotations(vRotX, vRotY, vRotZ);
         const Vt = transposeMatrix(V);
         const Sigma = createScalingMatrix([sigmaX, sigmaY, sigmaZ]);
@@ -123,13 +101,22 @@ export function SVDConstructor({ onMatrixChange, svd }: SVDConstructorProps) {
 
     return (
         <div className="space-y-4">
-            <div>
-                <label className="block text-sm font-medium text-slate-300">
-                    SVD Constructor
-                </label>
-                <p className="text-xs text-slate-500 mt-0.5">
-                    Build A = UΣV<sup>T</sup> by defining each component
-                </p>
+            <div className="flex items-center justify-between">
+                <div>
+                    <label className="block text-sm font-medium text-slate-300">
+                        SVD Constructor
+                    </label>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                        Build A = UΣV<sup>T</sup>
+                    </p>
+                </div>
+                <button
+                    onClick={syncFromSVD}
+                    className="text-xs px-2 py-1 rounded bg-slate-700/50 text-slate-400 hover:text-slate-200 hover:bg-slate-600/50 transition-colors"
+                    title="Sync sliders from current matrix's SVD"
+                >
+                    ↻ Sync
+                </button>
             </div>
 
             {/* V Rotation */}
