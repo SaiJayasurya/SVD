@@ -10,7 +10,7 @@ An interactive 3D web application to visualize Matrix Multiplication via Singula
 
 - **RGB-Mapped UV Sphere**: A sphere with position-based RGB coloring to track surface rotation
 - **Icosphere Points**: Vertex points for clear deformation tracking
-- **Ghost Trace Lines**: Trajectory paths showing how vectors journey through V^T → Σ → U phases
+- **Dynamic Trace Lines**: Context-aware trajectory paths that follow active visual elements (Sphere, Cube, Basis, Eigenvectors, or Draggable Vector)
 - **Dynamic Bounding Box**: Wireframe box that stretches with the scaling step
 - **Transformed Axes**: Coordinate axes that move with the transformation
 
@@ -22,7 +22,7 @@ An interactive 3D web application to visualize Matrix Multiplication via Singula
 | **Cube** | 8-vertex RGB-colored cube showing how a "room" deforms |
 | **Grid Plane** | 2D XY mesh showing plane deformation and shear effects |
 | **Draggable Vector** | Interactive vector you can drag in 3D - shows v → Av in real-time |
-| **Eigenvectors** | Highlights eigenvectors (vectors that only scale, don't rotate) with λ labels |
+| **Eigenvectors** | Accurate eigenvector directions and λ labels that stay perfectly aligned with their transformed traces |
 
 ### Transformation Logic (4 States)
 
