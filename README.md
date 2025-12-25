@@ -6,36 +6,46 @@ An interactive 3D web application to visualize Matrix Multiplication via Singula
 
 ## 🎯 Features
 
-### 3D Visualization
+### Core Visualization
 
-- **RGB-Mapped UV Sphere**: A sphere with position-based RGB coloring to track surface rotation through transformations
+- **RGB-Mapped UV Sphere**: A sphere with position-based RGB coloring to track surface rotation
 - **Icosphere Points**: Vertex points for clear deformation tracking
 - **Ghost Trace Lines**: Trajectory paths showing how vectors journey through V^T → Σ → U phases
-- **Dynamic Bounding Box**: Wireframe box that stretches in real-time with the scaling step
+- **Dynamic Bounding Box**: Wireframe box that stretches with the scaling step
 - **Transformed Axes**: Coordinate axes that move with the transformation
+
+### 🧪 Vector Laboratory (NEW)
+
+| Visualization | Description |
+|--------------|-------------|
+| **Basis Vectors** | Labeled î, ĵ, k̂ arrows with arrowheads showing how standard basis transforms |
+| **Cube** | 8-vertex RGB-colored cube showing how a "room" deforms |
+| **Grid Plane** | 2D XY mesh showing plane deformation and shear effects |
+| **Draggable Vector** | Interactive vector you can drag in 3D - shows v → Av in real-time |
+| **Eigenvectors** | Highlights eigenvectors (vectors that only scale, don't rotate) with λ labels |
 
 ### Transformation Logic (4 States)
 
-| State | Description |
-|-------|-------------|
-| 0 - Original | Identity space |
-| 1 - V^T | First rotation |
-| 2 - Σ | Scaling along principal axes |
-| 3 - U | Final rotation (complete A = UΣV^T) |
+| Progress | State | Description |
+|----------|-------|-------------|
+| 0 | Original | Identity space |
+| 0-1 | V^T | First rotation (Slerp interpolation) |
+| 1-2 | Σ | Sequential axis scaling (σ₁ → σ₂ → σ₃) |
+| 2-3 | U | Final rotation (Slerp interpolation) |
 
 ### Interactive Controls
 
-- **Animation Slider**: Scrub through transformation states with smooth Lerp interpolation
-- **Playback Controls**: Play/pause animation with adjustable speed
+- **Animation Slider**: Scrub through transformation states with smooth interpolation
+- **Playback Controls**: Play/pause animation with adjustable speed (0.5x - 2x)
 - **Matrix Input**: Editable 3x3 grid with real-time SVD recalculation
-- **Presets**: Pure Shear, Rotation, Rank 1/2 Projection, Combined, Random
-- **SVD Constructor**: Build matrices by defining V rotation, singular values, and U rotation manually
-- **Display Options**: Toggle visibility of sphere, points, trace lines, bounding box, axes
+- **Presets**: Identity, Stretch, Shear, Rotation, Projection, Random
+- **SVD Constructor**: Build matrices by defining V rotation, Σ values, and U rotation
+- **Display Toggles**: Toggle any visualization on/off independently
 
 ### Mathematical Display
 
 - LaTeX-formatted decomposition: A = UΣV^T
-- Highlighted singular values with geometric interpretation
+- Singular values with geometric interpretation
 - Rank and condition number indicators
 
 ## 🚀 Quick Start
@@ -49,9 +59,6 @@ npm run dev
 
 # Build for production
 npm run build
-
-# Preview production build
-npm run preview
 ```
 
 ## 🛠 Tech Stack
@@ -70,37 +77,29 @@ npm run preview
 ```
 src/
 ├── components/
-│   ├── SVDScene.tsx         # Main 3D scene with all visual elements
-│   ├── TransformedSphere.tsx # RGB-mapped sphere and point cloud
-│   ├── TraceLine.tsx        # Vector trajectory visualization
-│   ├── BoundingBox.tsx      # Dynamic wireframe box and axes
-│   ├── Sidebar.tsx          # Main UI container
-│   ├── MatrixInput.tsx      # Editable 3x3 matrix grid
-│   ├── MatrixPresets.tsx    # Preset transformation buttons
-│   ├── SVDConstructor.tsx   # Manual SVD component builder
-│   ├── AnimationSlider.tsx  # Progress slider with playback
-│   └── SVDDisplay.tsx       # LaTeX-formatted SVD display
+│   ├── SVDScene.tsx           # Main 3D scene orchestrator
+│   ├── TransformedSphere.tsx  # RGB sphere and point cloud
+│   ├── BasisVectors.tsx       # Labeled î,ĵ,k̂ with arrows
+│   ├── Cube.tsx               # RGB vertex cube
+│   ├── GridPlane.tsx          # 2D deformable grid
+│   ├── DraggableVector.tsx    # Interactive v → Av display
+│   ├── EigenvectorDisplay.tsx # Eigenvector visualization
+│   ├── TraceLine.tsx          # Vector trajectory paths
+│   ├── BoundingBox.tsx        # Wireframe box and axes
+│   ├── Sidebar.tsx            # Main UI container
+│   ├── MatrixInput.tsx        # Editable 3x3 grid
+│   ├── MatrixPresets.tsx      # Preset buttons
+│   ├── SVDConstructor.tsx     # Manual SVD component builder
+│   ├── AnimationSlider.tsx    # Progress slider
+│   ├── SVDDisplay.tsx         # LaTeX SVD display
+│   └── IntroModal.tsx         # Welcome overlay
 ├── utils/
-│   ├── svd.ts               # SVD calculation and matrix operations
-│   └── presets.ts           # Matrix preset definitions
-├── types.ts                 # TypeScript type definitions
-├── App.tsx                  # Main application component
-├── main.tsx                 # React entry point
-└── index.css                # Global styles with Tailwind
-```
-
-## 🌐 Deployment
-
-### Vercel
-
-The project includes `vercel.json` for SPA routing. Simply connect your repository to Vercel for automatic deployments.
-
-```json
-{
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
-  ]
-}
+│   ├── svd.ts                 # SVD computation, matrix ops, Slerp
+│   └── presets.ts             # Matrix preset definitions
+├── types.ts                   # TypeScript type definitions
+├── App.tsx                    # Main application state
+├── main.tsx                   # React entry point
+└── index.css                  # Tailwind + custom styles
 ```
 
 ## 🎓 Understanding SVD
@@ -109,13 +108,27 @@ The Singular Value Decomposition breaks down any matrix A into three components:
 
 **A = UΣVᵀ**
 
-Where:
+| Component | Meaning |
+|-----------|---------|
+| **V^T** | Initial rotation aligning data with principal axes |
+| **Σ** | Scaling along each principal axis (σ₁ ≥ σ₂ ≥ σ₃) |
+| **U** | Final rotation to the output space |
 
-- **V^T** (right singular vectors): Initial rotation aligning data with principal axes
-- **Σ** (singular values): Scaling along each principal axis  
-- **U** (left singular vectors): Final rotation to the output space
+The singular values (σ₁, σ₂, σ₃) represent how much the transformation stretches space along each principal direction - they're the semi-axes of the ellipsoid that the unit sphere transforms into.
 
-The singular values (σ₁, σ₂, σ₃) represent how much the transformation stretches space along each principal direction. They correspond to the semi-axes of the ellipsoid that the unit sphere transforms into.
+## 🌐 Deployment
+
+### Vercel
+
+The project includes `vercel.json` for SPA routing:
+
+```json
+{
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
+```
 
 ## 📄 License
 
