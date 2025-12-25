@@ -20,31 +20,37 @@ export function computeSVD(inputMatrix: Matrix3x3): SVDResult {
         const svd = new SingularValueDecomposition(m, { autoTranspose: true });
 
         // Extract U, S, V
-        const U = svd.leftSingularVectors.to2DArray() as Matrix3x3;
+        let U = svd.leftSingularVectors.to2DArray() as Matrix3x3;
         const S = svd.diagonal as Vector3;
-        const V = svd.rightSingularVectors.to2DArray() as Matrix3x3;
+        let V = svd.rightSingularVectors.to2DArray() as Matrix3x3;
 
-        // Ensure U and V are proper rotation matrices (det = 1)
-        // If det is -1, flip a column to make it a proper rotation
-        const detU = determinant3x3(U);
-        const detV = determinant3x3(V);
+        // Correct for U and V to be proper rotations (det = 1)
+        // Mathematically: A = U * Sigma * Vt
+        // If det(U) == -1, we flip a column of U and negate the corresponding sigma.
+        // If det(V) == -1, we flip a column of V (and Vt) and negate that sigma again.
 
-        const correctedU = detU < 0 ? flipColumn(U, 2) : U;
-        const correctedV = detV < 0 ? flipColumn(V, 2) : V;
-        const correctedVt = transposeMatrix(correctedV);
+        let detU = determinant3x3(U);
+        let sValues: Vector3 = [...S];
 
-        // Ensure singular values are positive
-        const correctedS: Vector3 = [
-            Math.abs(S[0] ?? 0),
-            Math.abs(S[1] ?? 0),
-            Math.abs(S[2] ?? 0),
-        ];
+        if (detU < 0) {
+            U = flipColumn(U, 2);
+            sValues[2] = -sValues[2];
+        }
+
+        let Vt = transposeMatrix(V);
+        let detVt = determinant3x3(Vt);
+
+        if (detVt < 0) {
+            V = flipColumn(V, 2);
+            Vt = transposeMatrix(V);
+            sValues[2] = -sValues[2];
+        }
 
         return {
-            U: correctedU,
-            S: correctedS,
-            V: correctedV,
-            Vt: correctedVt,
+            U,
+            S: sValues,
+            V,
+            Vt,
         };
     } catch (error) {
         console.error('SVD computation failed:', error);

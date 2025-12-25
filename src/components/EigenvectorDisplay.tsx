@@ -1,22 +1,23 @@
 /**
- * EigenvectorDisplay - Shows eigenvectors of the matrix
+ * EigenvectorDisplay - Shows eigenvectors going through SVD transformation
  * 
- * Eigenvectors only scale (don't rotate direction) when multiplied by A.
- * This visualization shows:
- * - Original eigenvector direction (dashed)
- * - Transformed eigenvector (solid) - should point in SAME direction, just scaled
+ * KEY CONCEPT: Eigenvectors transform through V^T → Σ → U stages during animation.
+ * At the END (progress=3), they point in the SAME direction as they started
+ * because the transformation is identical to the original matrix A.
  * 
- * Key insight: For eigenvector v with eigenvalue λ, Av = λv
- * So the transformed vector is just the original vector scaled by λ
+ * This version uses the actual animated transformation matrix, demonstrating
+ * that eigenvectors are "invariant directions" of the transformation.
  */
 import { useMemo } from 'react';
+import { Matrix, EigenvalueDecomposition } from 'ml-matrix';
 import { Line, Html, Cone } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Matrix3x3, Vector3 } from '../types';
 
 interface EigenvectorDisplayProps {
-    matrix: Matrix3x3;
-    transformation: Matrix3x3;  // Current animated transformation
+    matrix: Matrix3x3;           // The original matrix A
+    transformation: Matrix3x3;   // Current animated transformation (V^T → Σ → U)
+    progress: number;            // Animation progress (0-3)
     length?: number;
     showLabels?: boolean;
 }
@@ -28,91 +29,96 @@ interface EigenResult {
 }
 
 /**
- * Compute eigenvalues and eigenvectors of a 3x3 matrix.
- * Uses power iteration - simplified implementation for visualization.
+ * Multiply matrix by vector
  */
-function computeEigen(matrix: Matrix3x3): EigenResult[] {
-    const results: EigenResult[] = [];
-
-    // Helper: matrix-vector multiply
-    const matVec = (m: Matrix3x3, v: Vector3): Vector3 => [
+function matVec(m: Matrix3x3, v: Vector3): Vector3 {
+    return [
         m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
         m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
         m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2],
     ];
-
-    // Normalize vector
-    const normalize = (v: Vector3): Vector3 => {
-        const len = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-        return len > 1e-10 ? [v[0] / len, v[1] / len, v[2] / len] : [1, 0, 0];
-    };
-
-    // Rayleigh quotient for eigenvalue estimate
-    const rayleigh = (m: Matrix3x3, v: Vector3): number => {
-        const mv = matVec(m, v);
-        const dot = v[0] * mv[0] + v[1] * mv[1] + v[2] * mv[2];
-        const vNorm = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
-        return dot / vNorm;
-    };
-
-    // Power iteration with deflation
-    const initVectors: Vector3[] = [
-        [1, 0.1, 0.1],
-        [0.1, 1, 0.1],
-        [0.1, 0.1, 1],
-    ];
-
-    const foundEigenvectors: Vector3[] = [];
-
-    for (const init of initVectors) {
-        let v = normalize(init);
-
-        for (let i = 0; i < 30; i++) {
-            // Deflate
-            for (const ev of foundEigenvectors) {
-                const dot = v[0] * ev[0] + v[1] * ev[1] + v[2] * ev[2];
-                v = [v[0] - dot * ev[0], v[1] - dot * ev[1], v[2] - dot * ev[2]];
-            }
-            const vLen = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-            if (vLen < 1e-8) break;
-            v = normalize(matVec(matrix, v));
-        }
-
-        const vLen = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-        if (vLen < 0.5) continue;
-
-        // Check if new
-        let isNew = true;
-        for (const ev of foundEigenvectors) {
-            const dot = Math.abs(v[0] * ev[0] + v[1] * ev[1] + v[2] * ev[2]);
-            if (dot > 0.95) {
-                isNew = false;
-                break;
-            }
-        }
-
-        if (isNew) {
-            foundEigenvectors.push(v);
-            results.push({
-                eigenvalue: rayleigh(matrix, v),
-                eigenvector: v,
-                isReal: true,
-            });
-        }
-    }
-
-    return results;
 }
 
 /**
- * Display eigenvectors showing how they transform.
- * 
- * Key: The "transformation" prop is the animated matrix at current progress.
- * When progress=3, transformation = A = UΣV^T (the full matrix)
- * 
- * For a true eigenvector v of A: Av = λv (same direction, scaled by λ)
- * So at progress=3, the transformed eigenvector should be colinear with original.
+ * Normalize a vector
  */
+function normalize(v: Vector3): Vector3 {
+    const len = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    return len > 1e-10 ? [v[0] / len, v[1] / len, v[2] / len] : [1, 0, 0];
+}
+
+/**
+ * Check if two vectors are parallel
+ */
+function areParallel(v1: Vector3, v2: Vector3): boolean {
+    const n1 = normalize(v1);
+    const n2 = normalize(v2);
+    const dot = Math.abs(n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]);
+    return dot > 0.99;
+}
+
+/**
+ * Compute eigenvalues and eigenvectors using ml-matrix.
+ */
+function computeEigen(matrix: Matrix3x3): EigenResult[] {
+    try {
+        const m = new Matrix(matrix);
+        const eig = new EigenvalueDecomposition(m);
+
+        const realValues = eig.realEigenvalues;
+        const imagValues = eig.imaginaryEigenvalues;
+        const eigenvectors = eig.eigenvectorMatrix;
+
+        const results: EigenResult[] = [];
+
+        for (let i = 0; i < 3; i++) {
+            if (Math.abs(imagValues[i]) < 0.01) {
+                const λ = realValues[i];
+                const v: Vector3 = [
+                    eigenvectors.get(0, i),
+                    eigenvectors.get(1, i),
+                    eigenvectors.get(2, i),
+                ];
+
+                const len = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+                if (len < 0.01) continue;
+
+                const normalized: Vector3 = [v[0] / len, v[1] / len, v[2] / len];
+
+                // Verify Av is parallel to v
+                const Av = matVec(matrix, normalized);
+                if (areParallel(Av, normalized)) {
+                    let isUnique = true;
+                    for (const existing of results) {
+                        const dot = Math.abs(
+                            normalized[0] * existing.eigenvector[0] +
+                            normalized[1] * existing.eigenvector[1] +
+                            normalized[2] * existing.eigenvector[2]
+                        );
+                        if (dot > 0.99) {
+                            isUnique = false;
+                            break;
+                        }
+                    }
+
+                    if (isUnique) {
+                        results.push({
+                            eigenvalue: λ,
+                            eigenvector: normalized,
+                            isReal: true,
+                        });
+                    }
+                }
+            }
+        }
+
+        return results;
+    } catch (e) {
+        console.warn('Eigenvalue computation failed:', e);
+        return [];
+    }
+}
+
 export function EigenvectorDisplay({
     matrix,
     transformation,
@@ -121,33 +127,48 @@ export function EigenvectorDisplay({
 }: EigenvectorDisplayProps) {
     const eigenData = useMemo(() => computeEigen(matrix), [matrix]);
 
-    // Colors for different eigenvectors
-    const colors = ['#fbbf24', '#fb923c', '#f472b6']; // Amber, Orange, Pink
+    const hasComplexEigenvalues = eigenData.length < 3;
+    const colors = ['#fbbf24', '#fb923c', '#f472b6'];
 
     return (
         <group>
+            {hasComplexEigenvalues && (
+                <Html
+                    position={[0, 2.5, 0]}
+                    center
+                    style={{
+                        color: '#94a3b8',
+                        fontSize: '11px',
+                        fontFamily: 'monospace',
+                        textShadow: '0 0 4px rgba(0,0,0,0.9)',
+                        pointerEvents: 'none',
+                        whiteSpace: 'nowrap',
+                        background: 'rgba(0,0,0,0.5)',
+                        padding: '4px 8px',
+                        borderRadius: '4px',
+                    }}
+                >
+                    {eigenData.length === 0
+                        ? 'All eigenvalues are complex'
+                        : `${3 - eigenData.length} complex eigenvalue${eigenData.length === 1 ? 's' : ''}`
+                    }
+                </Html>
+            )}
             {eigenData.map((eigen, i) => {
-                if (!eigen.isReal) return null;
-
                 const color = colors[i % colors.length];
                 const λ = eigen.eigenvalue;
 
-                // Original eigenvector (unit direction, scaled to length)
+                // Original eigenvector (display length)
                 const originalVec: Vector3 = [
                     eigen.eigenvector[0] * length,
                     eigen.eigenvector[1] * length,
                     eigen.eigenvector[2] * length,
                 ];
 
-                // Expected final position after full A transformation is λ*v (same direction, scaled)
-                // At progress=3, animatedVec should align with this direction
-
-                // What the animated transformation actually produces
-                const animatedVec: Vector3 = [
-                    transformation[0][0] * originalVec[0] + transformation[0][1] * originalVec[1] + transformation[0][2] * originalVec[2],
-                    transformation[1][0] * originalVec[0] + transformation[1][1] * originalVec[1] + transformation[1][2] * originalVec[2],
-                    transformation[2][0] * originalVec[0] + transformation[2][1] * originalVec[1] + transformation[2][2] * originalVec[2],
-                ];
+                // Transformed direction: transformation * originalVec
+                // Since our SVD now preserves the sign/mapping of A correctly at p=3,
+                // this will align perfectly with originalVec's direction (scaled by λ).
+                const animatedVec = matVec(transformation, originalVec);
 
                 // Calculate directions for cones
                 const originalDir = new THREE.Vector3(...eigen.eigenvector);
@@ -169,7 +190,7 @@ export function EigenvectorDisplay({
 
                 return (
                     <group key={i}>
-                        {/* Original eigenvector direction (dashed, faded) */}
+                        {/* Original eigenvector (dashed, faded) - shows starting direction */}
                         <Line
                             points={[
                                 new THREE.Vector3(0, 0, 0),
@@ -191,7 +212,7 @@ export function EigenvectorDisplay({
                             <meshStandardMaterial color={color} transparent opacity={0.4} />
                         </Cone>
 
-                        {/* Animated/transformed eigenvector (solid) */}
+                        {/* Animated eigenvector (solid) - shows current transformed position */}
                         <Line
                             points={[
                                 new THREE.Vector3(0, 0, 0),
@@ -210,7 +231,7 @@ export function EigenvectorDisplay({
                             <meshStandardMaterial color={color} />
                         </Cone>
 
-                        {/* Label with eigenvalue */}
+                        {/* Label */}
                         {showLabels && (
                             <Html
                                 position={animatedVec}
