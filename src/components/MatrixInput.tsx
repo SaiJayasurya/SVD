@@ -7,6 +7,7 @@
  */
 import { useState, useCallback, useEffect } from 'react';
 import type { Matrix3x3 } from '../types';
+import { cn } from '../utils/cn';
 
 interface MatrixInputProps {
     matrix: Matrix3x3;
@@ -22,28 +23,29 @@ export function MatrixInput({
     label = 'Matrix A',
 }: MatrixInputProps) {
     return (
-        <div className="space-y-2">
+        <div className="space-y-3">
             {label && (
-                <label className="block text-sm font-medium text-slate-300">
+                <label className="block text-sm font-bold text-muted-foreground uppercase tracking-widest pl-1">
                     {label}
                 </label>
             )}
-            <div className="inline-flex items-stretch">
-                {/* Left bracket - SVG for proper scaling */}
-                <div className="flex items-center mr-1">
-                    <svg viewBox="0 0 10 60" className="h-[7.5rem] w-3 text-slate-400">
+            <div className="inline-flex items-center justify-center p-2 relative">
+                {/* Left bracket */}
+                <div className="flex items-center absolute left-0 top-0 bottom-0 h-full">
+                    <svg viewBox="0 0 16 100" className="h-full w-4 text-primary" preserveAspectRatio="none">
                         <path
-                            d="M8 2 Q2 2 2 8 L2 52 Q2 58 8 58"
+                            d="M12 2 L4 2 L4 98 L12 98"
                             fill="none"
                             stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
+                            strokeWidth="3"
+                            strokeLinecap="square"
+                            vectorEffect="non-scaling-stroke"
                         />
                     </svg>
                 </div>
 
                 {/* Matrix grid */}
-                <div className="grid grid-cols-3 gap-1">
+                <div className="grid grid-cols-3 gap-x-4 gap-y-2 mx-5 my-1">
                     {matrix.map((row, i) =>
                         row.map((value, j) => (
                             <MatrixCell
@@ -64,15 +66,16 @@ export function MatrixInput({
                     )}
                 </div>
 
-                {/* Right bracket - SVG for proper scaling */}
-                <div className="flex items-center ml-1">
-                    <svg viewBox="0 0 10 60" className="h-[7.5rem] w-3 text-slate-400">
+                {/* Right bracket */}
+                <div className="flex items-center absolute right-0 top-0 bottom-0 h-full">
+                    <svg viewBox="0 0 16 100" className="h-full w-4 text-primary" preserveAspectRatio="none">
                         <path
-                            d="M2 2 Q8 2 8 8 L8 52 Q8 58 2 58"
+                            d="M4 2 L12 2 L12 98 L4 98"
                             fill="none"
                             stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
+                            strokeWidth="3"
+                            strokeLinecap="square"
+                            vectorEffect="non-scaling-stroke"
                         />
                     </svg>
                 </div>
@@ -92,6 +95,7 @@ interface MatrixCellProps {
  */
 function MatrixCell({ value, onChange, disabled }: MatrixCellProps) {
     const [localValue, setLocalValue] = useState(value.toString());
+    const [isFocused, setIsFocused] = useState(false);
 
     // Update local value when prop changes (e.g. from preset)
     useEffect(() => {
@@ -106,8 +110,6 @@ function MatrixCell({ value, onChange, disabled }: MatrixCellProps) {
         const val = e.target.value;
         setLocalValue(val);
 
-        // Try to parse and update parent if it's a valid number
-        // Allowing empty string or just a minus sign to remain in local state
         const parsed = parseFloat(val);
         if (!isNaN(parsed) && val !== '' && val !== '-' && val !== '.') {
             onChange(parsed);
@@ -115,7 +117,7 @@ function MatrixCell({ value, onChange, disabled }: MatrixCellProps) {
     };
 
     const handleBlur = () => {
-        // On blur, ensure valid number and format
+        setIsFocused(false);
         const parsed = parseFloat(localValue);
         if (isNaN(parsed)) {
             setLocalValue(value.toFixed(2));
@@ -130,9 +132,17 @@ function MatrixCell({ value, onChange, disabled }: MatrixCellProps) {
             inputMode="decimal"
             value={localValue}
             onChange={handleChange}
+            onFocus={() => setIsFocused(true)}
             onBlur={handleBlur}
             disabled={disabled}
-            className="matrix-cell text-center"
+            className={cn(
+                "w-16 h-10 text-center font-mono text-sm rounded-lg transition-all duration-200 outline-none",
+                "bg-input/40 border border-input",
+                "focus:bg-background focus:border-primary focus:ring-1 focus:ring-primary/50",
+                "hover:bg-input/60",
+                "text-foreground",
+                disabled && "opacity-50 cursor-not-allowed"
+            )}
         />
     );
 }
@@ -160,42 +170,53 @@ export function ReadOnlyMatrix({
     return (
         <div className="space-y-1">
             {label && (
-                <label className="block text-xs font-medium text-slate-400">
+                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider">
                     {label}
                 </label>
             )}
-            <div className="inline-flex items-stretch">
-                <div className="flex items-center mr-0.5">
-                    <svg viewBox="0 0 10 60" className={`${bracketHeight} w-2 text-slate-500`}>
+            <div className="inline-flex items-center justify-center p-1 relative">
+                {/* Left bracket */}
+                <div className="flex items-center absolute left-0 top-0 bottom-0 h-full">
+                    <svg viewBox="0 0 16 100" className="h-full w-4 text-primary" preserveAspectRatio="none">
                         <path
-                            d="M8 2 Q2 2 2 8 L2 52 Q2 58 8 58"
+                            d="M12 2 L4 2 L4 98 L12 98"
                             fill="none"
                             stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
+                            strokeWidth="3"
+                            strokeLinecap="square"
+                            vectorEffect="non-scaling-stroke"
                         />
                     </svg>
                 </div>
-                <div className="grid grid-cols-3 gap-0.5">
+
+                {/* Matrix grid */}
+                <div className="grid grid-cols-3 gap-x-3 gap-y-1 mx-3 my-1">
                     {matrix.map((row, i) =>
                         row.map((value, j) => (
                             <div
                                 key={`${i}-${j}`}
-                                className={`${cellClass} flex items-center justify-center font-mono text-slate-300 bg-slate-800/50 rounded`}
+                                className={cn(
+                                    cellClass,
+                                    "flex items-center justify-center font-mono rounded",
+                                    "text-foreground/90"
+                                )}
                             >
                                 {value.toFixed(2)}
                             </div>
                         ))
                     )}
                 </div>
-                <div className="flex items-center ml-0.5">
-                    <svg viewBox="0 0 10 60" className={`${bracketHeight} w-2 text-slate-500`}>
+
+                {/* Right bracket */}
+                <div className="flex items-center absolute right-0 top-0 bottom-0 h-full">
+                    <svg viewBox="0 0 16 100" className="h-full w-4 text-primary" preserveAspectRatio="none">
                         <path
-                            d="M2 2 Q8 2 8 8 L8 52 Q8 58 2 58"
+                            d="M4 2 L12 2 L12 98 L4 98"
                             fill="none"
                             stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
+                            strokeWidth="3"
+                            strokeLinecap="square"
+                            vectorEffect="non-scaling-stroke"
                         />
                     </svg>
                 </div>

@@ -75,7 +75,7 @@ export function GridPlane({
                 // Color based on normalized position
                 const r = (u / size + 1) / 2;
                 const g = (v / size + 1) / 2;
-                const b = 0.5; // Fixed blue for plane indicator
+                const b = 0.1; // Reduced blue for warm amber feel
                 colorArray.push(r, g, b);
             }
         }
@@ -168,9 +168,9 @@ export function GridPlane({
                     key={i}
                     points={line.points}
                     color={line.color}
-                    lineWidth={1.5}
+                    lineWidth={2}
                     transparent
-                    opacity={0.6}
+                    opacity={0.8}
                 />
             ))}
         </group>

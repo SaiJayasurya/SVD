@@ -1,8 +1,8 @@
 /**
  * SVDConstructor - Controlled component that displays/edits the current matrix via SVD components
- * Always shows the current SVD values - both tabs are views of the same state
+ * Uses local state to ensure smooth slider operation without jumping values due to SVD re-calculation
  */
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import type { Matrix3x3, SVDResult } from '../types';
 import {
     createRotationMatrix,
@@ -10,10 +10,11 @@ import {
     multiplyMatrices,
     transposeMatrix,
 } from '../utils/svd';
+import { cn } from '../utils/cn';
 
 interface SVDConstructorProps {
     onMatrixChange: (matrix: Matrix3x3) => void;
-    svd: SVDResult; // Current SVD - this is the source of truth
+    svd: SVDResult;
 }
 
 /**
@@ -53,96 +54,97 @@ function combineRotations(rx: number, ry: number, rz: number): Matrix3x3 {
 }
 
 export function SVDConstructor({ onMatrixChange, svd }: SVDConstructorProps) {
-    // Extract current values from SVD prop (controlled component pattern)
-    const vAngles = useMemo(() => matrixToEulerAngles(svd.V), [svd.V]);
-    const uAngles = useMemo(() => matrixToEulerAngles(svd.U), [svd.U]);
+    // Initialize local state from props ONCE on mount
+    // This effectively "forks" the state. The sliders control this local model.
+    // The visualizer displays the result of re-decomposing the resulting matrix,
+    // which might differ mathematically but will look identical.
+    const [state, setState] = useState(() => {
+        const vAngles = matrixToEulerAngles(svd.V);
+        const uAngles = matrixToEulerAngles(svd.U);
+        return {
+            vRotX: Math.round(vAngles.rx),
+            vRotY: Math.round(vAngles.ry),
+            vRotZ: Math.round(vAngles.rz),
+            sigmaX: svd.S[0],
+            sigmaY: svd.S[1],
+            sigmaZ: svd.S[2],
+            uRotX: Math.round(uAngles.rx),
+            uRotY: Math.round(uAngles.ry),
+            uRotZ: Math.round(uAngles.rz),
+        };
+    });
 
-    const vRotX = Math.round(vAngles.rx);
-    const vRotY = Math.round(vAngles.ry);
-    const vRotZ = Math.round(vAngles.rz);
+    // We use a ref to prevent the effect from firing on the initial render
+    // and entering an infinite loop if onMatrixChange is unstable
+    const isFirstRender = useRef(true);
 
-    const sigmaX = svd.S[0];
-    const sigmaY = svd.S[1];
-    const sigmaZ = svd.S[2];
+    // When local state changes, compute matrix and notify parent
+    useEffect(() => {
+        if (isFirstRender.current) {
+            isFirstRender.current = false;
+            return;
+        }
 
-    const uRotX = Math.round(uAngles.rx);
-    const uRotY = Math.round(uAngles.ry);
-    const uRotZ = Math.round(uAngles.rz);
-
-    // Build and send new matrix when any value changes
-    const updateMatrix = useCallback((
-        newVRotX: number, newVRotY: number, newVRotZ: number,
-        newSigmaX: number, newSigmaY: number, newSigmaZ: number,
-        newURotX: number, newURotY: number, newURotZ: number
-    ) => {
-        const V = combineRotations(newVRotX, newVRotY, newVRotZ);
+        const V = combineRotations(state.vRotX, state.vRotY, state.vRotZ);
         const Vt = transposeMatrix(V);
-        const Sigma = createScalingMatrix([newSigmaX, newSigmaY, newSigmaZ]);
-        const U = combineRotations(newURotX, newURotY, newURotZ);
+        const Sigma = createScalingMatrix([state.sigmaX, state.sigmaY, state.sigmaZ]);
+        const U = combineRotations(state.uRotX, state.uRotY, state.uRotZ);
+
         const A = multiplyMatrices(U, multiplyMatrices(Sigma, Vt));
         onMatrixChange(A);
-    }, [onMatrixChange]);
+    }, [state, onMatrixChange]);
 
-    // Handler factories for each slider
-    const handleVRotX = (v: number) => updateMatrix(v, vRotY, vRotZ, sigmaX, sigmaY, sigmaZ, uRotX, uRotY, uRotZ);
-    const handleVRotY = (v: number) => updateMatrix(vRotX, v, vRotZ, sigmaX, sigmaY, sigmaZ, uRotX, uRotY, uRotZ);
-    const handleVRotZ = (v: number) => updateMatrix(vRotX, vRotY, v, sigmaX, sigmaY, sigmaZ, uRotX, uRotY, uRotZ);
-
-    const handleSigmaX = (v: number) => updateMatrix(vRotX, vRotY, vRotZ, v, sigmaY, sigmaZ, uRotX, uRotY, uRotZ);
-    const handleSigmaY = (v: number) => updateMatrix(vRotX, vRotY, vRotZ, sigmaX, v, sigmaZ, uRotX, uRotY, uRotZ);
-    const handleSigmaZ = (v: number) => updateMatrix(vRotX, vRotY, vRotZ, sigmaX, sigmaY, v, uRotX, uRotY, uRotZ);
-
-    const handleURotX = (v: number) => updateMatrix(vRotX, vRotY, vRotZ, sigmaX, sigmaY, sigmaZ, v, uRotY, uRotZ);
-    const handleURotY = (v: number) => updateMatrix(vRotX, vRotY, vRotZ, sigmaX, sigmaY, sigmaZ, uRotX, v, uRotZ);
-    const handleURotZ = (v: number) => updateMatrix(vRotX, vRotY, vRotZ, sigmaX, sigmaY, sigmaZ, uRotX, uRotY, v);
+    const updateState = (key: keyof typeof state, value: number) => {
+        setState(prev => ({ ...prev, [key]: value }));
+    };
 
     return (
         <div className="space-y-4">
             <div>
-                <label className="block text-sm font-medium text-slate-300">
+                <label className="text-sm font-bold text-muted-foreground uppercase tracking-wider">
                     SVD Constructor
                 </label>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-muted-foreground/70 mt-0.5">
                     Build A = UΣV<sup>T</sup>
                 </p>
             </div>
 
             {/* V Rotation */}
-            <div className="space-y-2 p-3 bg-slate-800/30 rounded-lg">
+            <div className="space-y-3 p-3 bg-muted/20 rounded-xl border border-border/50">
                 <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-cyan-400">V Rotation</span>
-                    <span className="text-[10px] text-slate-500">First rotation</span>
+                    <span className="text-sm font-bold text-cyan-400">V Rotation</span>
+                    <span className="text-[10px] uppercase font-bold text-muted-foreground">First rotation</span>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                    <RotationSlider label="X" value={vRotX} onChange={handleVRotX} color="text-red-400" />
-                    <RotationSlider label="Y" value={vRotY} onChange={handleVRotY} color="text-green-400" />
-                    <RotationSlider label="Z" value={vRotZ} onChange={handleVRotZ} color="text-blue-400" />
+                <div className="grid grid-cols-3 gap-3">
+                    <RotationSlider label="X" value={state.vRotX} onChange={(v) => updateState('vRotX', v)} color="text-red-400" />
+                    <RotationSlider label="Y" value={state.vRotY} onChange={(v) => updateState('vRotY', v)} color="text-green-400" />
+                    <RotationSlider label="Z" value={state.vRotZ} onChange={(v) => updateState('vRotZ', v)} color="text-blue-400" />
                 </div>
             </div>
 
             {/* Singular Values (Σ) */}
-            <div className="space-y-2 p-3 bg-slate-800/30 rounded-lg">
+            <div className="space-y-3 p-3 bg-muted/20 rounded-xl border border-border/50">
                 <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-amber-400">Σ Singular Values</span>
-                    <span className="text-[10px] text-slate-500">Scaling factors</span>
+                    <span className="text-sm font-bold text-amber-400">Σ Singular Values</span>
+                    <span className="text-[10px] uppercase font-bold text-muted-foreground">Scaling factors</span>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                    <ScaleSlider label="σ₁" value={sigmaX} onChange={handleSigmaX} color="text-red-400" />
-                    <ScaleSlider label="σ₂" value={sigmaY} onChange={handleSigmaY} color="text-green-400" />
-                    <ScaleSlider label="σ₃" value={sigmaZ} onChange={handleSigmaZ} color="text-blue-400" />
+                <div className="grid grid-cols-3 gap-3">
+                    <ScaleSlider label="σ₁" value={state.sigmaX} onChange={(v) => updateState('sigmaX', v)} color="text-red-400" />
+                    <ScaleSlider label="σ₂" value={state.sigmaY} onChange={(v) => updateState('sigmaY', v)} color="text-green-400" />
+                    <ScaleSlider label="σ₃" value={state.sigmaZ} onChange={(v) => updateState('sigmaZ', v)} color="text-blue-400" />
                 </div>
             </div>
 
             {/* U Rotation */}
-            <div className="space-y-2 p-3 bg-slate-800/30 rounded-lg">
+            <div className="space-y-3 p-3 bg-muted/20 rounded-xl border border-border/50">
                 <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-purple-400">U Rotation</span>
-                    <span className="text-[10px] text-slate-500">Final rotation</span>
+                    <span className="text-sm font-bold text-purple-400">U Rotation</span>
+                    <span className="text-[10px] uppercase font-bold text-muted-foreground">Final rotation</span>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                    <RotationSlider label="X" value={uRotX} onChange={handleURotX} color="text-red-400" />
-                    <RotationSlider label="Y" value={uRotY} onChange={handleURotY} color="text-green-400" />
-                    <RotationSlider label="Z" value={uRotZ} onChange={handleURotZ} color="text-blue-400" />
+                <div className="grid grid-cols-3 gap-3">
+                    <RotationSlider label="X" value={state.uRotX} onChange={(v) => updateState('uRotX', v)} color="text-red-400" />
+                    <RotationSlider label="Y" value={state.uRotY} onChange={(v) => updateState('uRotY', v)} color="text-green-400" />
+                    <RotationSlider label="Z" value={state.uRotZ} onChange={(v) => updateState('uRotZ', v)} color="text-blue-400" />
                 </div>
             </div>
         </div>
@@ -158,10 +160,10 @@ interface RotationSliderProps {
 
 function RotationSlider({ label, value, onChange, color }: RotationSliderProps) {
     return (
-        <div className="space-y-1">
+        <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
-                <span className={color}>{label}</span>
-                <span className="font-mono text-slate-400">{value}°</span>
+                <span className={cn("font-bold", color)}>{label}</span>
+                <span className="font-mono text-muted-foreground">{value}°</span>
             </div>
             <input
                 type="range"
@@ -169,7 +171,7 @@ function RotationSlider({ label, value, onChange, color }: RotationSliderProps) 
                 max="180"
                 value={value}
                 onChange={(e) => onChange(Number(e.target.value))}
-                className="slider-track w-full"
+                className="slider-track w-full accent-primary"
             />
         </div>
     );
@@ -184,10 +186,10 @@ interface ScaleSliderProps {
 
 function ScaleSlider({ label, value, onChange, color }: ScaleSliderProps) {
     return (
-        <div className="space-y-1">
+        <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
-                <span className={color}>{label}</span>
-                <span className="font-mono text-slate-400">{value.toFixed(1)}</span>
+                <span className={cn("font-bold", color)}>{label}</span>
+                <span className="font-mono text-muted-foreground">{value.toFixed(1)}</span>
             </div>
             <input
                 type="range"
@@ -196,7 +198,7 @@ function ScaleSlider({ label, value, onChange, color }: ScaleSliderProps) {
                 step="0.1"
                 value={value}
                 onChange={(e) => onChange(Number(e.target.value))}
-                className="slider-track w-full"
+                className="slider-track w-full accent-primary"
             />
         </div>
     );

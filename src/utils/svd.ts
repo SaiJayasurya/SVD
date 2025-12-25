@@ -1,8 +1,43 @@
 /**
  * SVD calculation utilities using ml-matrix
  */
-import { Matrix, SingularValueDecomposition } from 'ml-matrix';
+import { Matrix, SingularValueDecomposition, EigenvalueDecomposition } from 'ml-matrix';
 import type { Matrix3x3, Vector3, SVDResult } from '../types';
+
+/**
+ * Compute real eigenvalues and normalized eigenvectors for a 3x3 matrix.
+ * 
+ * @param matrix - The matrix target
+ * @returns List of normalized real eigenvectors
+ */
+export function computeEigen(matrix: Matrix3x3): Vector3[] {
+    try {
+        const m = new Matrix(matrix);
+        const eig = new EigenvalueDecomposition(m);
+        const imagValues = eig.imaginaryEigenvalues;
+        const eigenvectors = eig.eigenvectorMatrix;
+        const results: Vector3[] = [];
+
+        for (let i = 0; i < 3; i++) {
+            // Only consider real eigenvalues/eigenvectors for this visualizer
+            if (Math.abs(imagValues[i]) < 0.01) {
+                const v: Vector3 = [
+                    eigenvectors.get(0, i),
+                    eigenvectors.get(1, i),
+                    eigenvectors.get(2, i),
+                ];
+                const len = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+                if (len > 0.01) {
+                    results.push([v[0] / len, v[1] / len, v[2] / len]);
+                }
+            }
+        }
+        return results;
+    } catch (e) {
+        return [];
+    }
+}
+
 
 /** Quaternion type [w, x, y, z] */
 export type Quaternion = [number, number, number, number];
