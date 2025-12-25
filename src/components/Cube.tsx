@@ -104,15 +104,11 @@ export function Cube({
                     <bufferGeometry>
                         <bufferAttribute
                             attach="attributes-position"
-                            count={vertices.length / 3}
-                            array={vertices}
-                            itemSize={3}
+                            args={[vertices, 3]}
                         />
                         <bufferAttribute
                             attach="attributes-color"
-                            count={colors.length / 3}
-                            array={colors}
-                            itemSize={3}
+                            args={[colors, 3]}
                         />
                     </bufferGeometry>
                     <pointsMaterial
