@@ -1,8 +1,11 @@
 /**
  * DraggableVector - An interactive 3D vector the user can drag
  * Shows original vector (cyan) and its transformation (magenta)
+ * 
+ * Uses useThree to access and temporarily disable OrbitControls during drag
  */
 import { useState, useCallback, useRef, useMemo } from 'react';
+import { useThree } from '@react-three/fiber';
 import type { ThreeEvent } from '@react-three/fiber';
 import { Line, Sphere, Html, Cone } from '@react-three/drei';
 import * as THREE from 'three';
@@ -18,6 +21,7 @@ interface DraggableVectorProps {
 /**
  * Interactive vector that can be dragged in 3D space.
  * Shows the original vector and its transformation in real-time.
+ * Disables OrbitControls while dragging to prevent view rotation.
  */
 export function DraggableVector({
     transformation,
@@ -29,6 +33,9 @@ export function DraggableVector({
     const dragPlane = useRef(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0));
     const intersection = useRef(new THREE.Vector3());
 
+    // Access the controls from the scene to disable during drag
+    const { controls } = useThree();
+
     // Transform the vector
     const transformedVector = useMemo(
         () => multiplyMatrixVector(transformation, vector),
@@ -39,6 +46,12 @@ export function DraggableVector({
     const handlePointerDown = useCallback((e: ThreeEvent<PointerEvent>) => {
         e.stopPropagation();
         setIsDragging(true);
+
+        // Disable OrbitControls while dragging
+        if (controls) {
+            (controls as any).enabled = false;
+        }
+
         (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
 
         // Set up drag plane perpendicular to camera
@@ -49,7 +62,7 @@ export function DraggableVector({
             cameraDir,
             new THREE.Vector3(0, 0, 0)
         );
-    }, []);
+    }, [controls]);
 
     // Handle dragging
     const handlePointerMove = useCallback((e: ThreeEvent<PointerEvent>) => {
@@ -84,8 +97,14 @@ export function DraggableVector({
     // Handle drag end
     const handlePointerUp = useCallback((e: ThreeEvent<PointerEvent>) => {
         setIsDragging(false);
+
+        // Re-enable OrbitControls
+        if (controls) {
+            (controls as any).enabled = true;
+        }
+
         (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
-    }, []);
+    }, [controls]);
 
     // Calculate cone orientation for arrows
     const originalDir = useMemo(() => {
@@ -127,9 +146,9 @@ export function DraggableVector({
                 <meshStandardMaterial color="#06b6d4" />
             </Cone>
 
-            {/* Draggable handle */}
+            {/* Draggable handle - larger for easier interaction */}
             <Sphere
-                args={[0.1, 16, 16]}
+                args={[0.12, 16, 16]}
                 position={vector}
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}

@@ -51,7 +51,6 @@ function App() {
   const [showPoints, setShowPoints] = useState(true);
   const [showTraceLines, setShowTraceLines] = useState(false);
   const [showBoundingBox, setShowBoundingBox] = useState(true);
-  const [showAxes, setShowAxes] = useState(true);
   const [wireframeMode, setWireframeMode] = useState(false);
 
   // ==========================================================================
@@ -88,7 +87,6 @@ function App() {
           showPoints={showPoints}
           showTraceLines={showTraceLines}
           showBoundingBox={showBoundingBox}
-          showAxes={showAxes}
           wireframeMode={wireframeMode}
           // Vector Laboratory
           showBasisVectors={showBasisVectors}
@@ -145,8 +143,6 @@ function App() {
         onShowTraceLinesChange={setShowTraceLines}
         showBoundingBox={showBoundingBox}
         onShowBoundingBoxChange={setShowBoundingBox}
-        showAxes={showAxes}
-        onShowAxesChange={setShowAxes}
         wireframeMode={wireframeMode}
         onWireframeModeChange={setWireframeMode}
         // Vector Laboratory

@@ -1,14 +1,17 @@
 /**
- * EigenvectorDisplay - Shows eigenvectors of the transformation matrix
- * Eigenvectors only scale (don't rotate) under the transformation
+ * EigenvectorDisplay - Shows how eigenvectors transform under the matrix
+ * Eigenvectors only scale (don't change direction) - they end up in the same direction
+ * Shows both original and transformed eigenvector to demonstrate this property
  */
 import { useMemo } from 'react';
 import { Line, Html, Cone } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Matrix3x3, Vector3 } from '../types';
+import { multiplyMatrixVector } from '../utils/svd';
 
 interface EigenvectorDisplayProps {
     matrix: Matrix3x3;
+    transformation: Matrix3x3;  // Current transformation (animated)
     length?: number;
     showLabels?: boolean;
 }
@@ -21,12 +24,9 @@ interface EigenResult {
 
 /**
  * Compute eigenvalues and eigenvectors of a 3x3 matrix.
- * Uses the characteristic polynomial and power iteration for simplicity.
- * Note: This is a simplified implementation for real symmetric matrices.
+ * Uses power iteration - simplified implementation for visualization.
  */
 function computeEigen(matrix: Matrix3x3): EigenResult[] {
-    // For SVD, we often have near-orthogonal matrices
-    // Use power iteration to find dominant eigenvector
     const results: EigenResult[] = [];
 
     // Helper: matrix-vector multiply
@@ -36,13 +36,13 @@ function computeEigen(matrix: Matrix3x3): EigenResult[] {
         m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2],
     ];
 
-    // Helper: normalize vector
+    // Normalize vector
     const normalize = (v: Vector3): Vector3 => {
         const len = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
         return len > 1e-10 ? [v[0] / len, v[1] / len, v[2] / len] : [1, 0, 0];
     };
 
-    // Helper: compute Rayleigh quotient (eigenvalue estimate)
+    // Rayleigh quotient for eigenvalue estimate
     const rayleigh = (m: Matrix3x3, v: Vector3): number => {
         const mv = matVec(m, v);
         const dot = v[0] * mv[0] + v[1] * mv[1] + v[2] * mv[2];
@@ -50,8 +50,7 @@ function computeEigen(matrix: Matrix3x3): EigenResult[] {
         return dot / vNorm;
     };
 
-    // Power iteration to find eigenvectors
-    // Start with 3 orthogonal initial vectors
+    // Power iteration with deflation
     const initVectors: Vector3[] = [
         [1, 0.1, 0.1],
         [0.1, 1, 0.1],
@@ -59,24 +58,20 @@ function computeEigen(matrix: Matrix3x3): EigenResult[] {
     ];
 
     const foundEigenvectors: Vector3[] = [];
-    const foundEigenvalues: number[] = [];
 
     for (const init of initVectors) {
         let v = normalize(init);
 
-        // Power iteration (20 iterations)
         for (let i = 0; i < 20; i++) {
-            // Deflate: remove components of already found eigenvectors
+            // Deflate
             for (const ev of foundEigenvectors) {
                 const dot = v[0] * ev[0] + v[1] * ev[1] + v[2] * ev[2];
                 v = [v[0] - dot * ev[0], v[1] - dot * ev[1], v[2] - dot * ev[2]];
             }
-
-            // Power step
             v = normalize(matVec(matrix, v));
         }
 
-        // Check if this is a new eigenvector (not parallel to existing)
+        // Check if new
         let isNew = true;
         for (const ev of foundEigenvectors) {
             const dot = Math.abs(v[0] * ev[0] + v[1] * ev[1] + v[2] * ev[2]);
@@ -87,12 +82,9 @@ function computeEigen(matrix: Matrix3x3): EigenResult[] {
         }
 
         if (isNew) {
-            const eigenvalue = rayleigh(matrix, v);
             foundEigenvectors.push(v);
-            foundEigenvalues.push(eigenvalue);
-
             results.push({
-                eigenvalue,
+                eigenvalue: rayleigh(matrix, v),
                 eigenvector: v,
                 isReal: true,
             });
@@ -103,11 +95,13 @@ function computeEigen(matrix: Matrix3x3): EigenResult[] {
 }
 
 /**
- * Display eigenvectors of the matrix.
- * These are special vectors that only scale (not rotate) under transformation.
+ * Display eigenvectors showing both original and transformed positions.
+ * Eigenvectors only scale, they don't rotate - so transformed version
+ * should point in same direction (just scaled by λ).
  */
 export function EigenvectorDisplay({
     matrix,
+    transformation,
     length = 1.5,
     showLabels = true,
 }: EigenvectorDisplayProps) {
@@ -122,60 +116,78 @@ export function EigenvectorDisplay({
                 if (!eigen.isReal) return null;
 
                 const color = colors[i % colors.length];
-                const direction = new THREE.Vector3(...eigen.eigenvector);
-                const scaledEnd: Vector3 = [
+                const originalEnd: Vector3 = [
                     eigen.eigenvector[0] * length,
                     eigen.eigenvector[1] * length,
                     eigen.eigenvector[2] * length,
                 ];
 
-                // Cone setup
+                // Transform the eigenvector with current transformation
+                const transformedEnd = multiplyMatrixVector(transformation, originalEnd);
+
+                // Calculate directions for cones
+                const originalDir = new THREE.Vector3(...eigen.eigenvector);
+                const transformedDir = new THREE.Vector3(...transformedEnd).normalize();
+
+                const getConeRotation = (dir: THREE.Vector3) => {
+                    const quat = new THREE.Quaternion();
+                    quat.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+                    return new THREE.Euler().setFromQuaternion(quat);
+                };
+
                 const coneSize = 0.06;
-                const conePos = direction.clone().multiplyScalar(length - coneSize * 1.5);
-                const quaternion = new THREE.Quaternion();
-                quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
-                const rotation = new THREE.Euler().setFromQuaternion(quaternion);
+                const originalConePos = originalDir.clone().multiplyScalar(length - coneSize * 1.5);
+                const transformedConePos = new THREE.Vector3(...transformedEnd).sub(
+                    transformedDir.clone().multiplyScalar(coneSize * 1.5)
+                );
 
                 return (
                     <group key={i}>
-                        {/* Positive direction */}
+                        {/* Original eigenvector (dashed, faded) */}
                         <Line
                             points={[
                                 new THREE.Vector3(0, 0, 0),
-                                conePos,
-                            ]}
-                            color={color}
-                            lineWidth={3}
-                            transparent
-                            opacity={0.85}
-                        />
-                        <Cone
-                            args={[coneSize, coneSize * 2.5, 8]}
-                            position={conePos}
-                            rotation={rotation}
-                        >
-                            <meshStandardMaterial color={color} />
-                        </Cone>
-
-                        {/* Negative direction (dashed) */}
-                        <Line
-                            points={[
-                                new THREE.Vector3(0, 0, 0),
-                                direction.clone().multiplyScalar(-length),
+                                originalConePos,
                             ]}
                             color={color}
                             lineWidth={2}
                             transparent
                             opacity={0.4}
                             dashed
-                            dashSize={0.1}
+                            dashSize={0.08}
                             gapSize={0.05}
                         />
+                        <Cone
+                            args={[coneSize * 0.7, coneSize * 2, 8]}
+                            position={originalConePos}
+                            rotation={getConeRotation(originalDir)}
+                        >
+                            <meshStandardMaterial color={color} transparent opacity={0.4} />
+                        </Cone>
 
-                        {/* Label with eigenvalue */}
+                        {/* Transformed eigenvector (solid) */}
+                        <Line
+                            points={[
+                                new THREE.Vector3(0, 0, 0),
+                                transformedConePos,
+                            ]}
+                            color={color}
+                            lineWidth={3}
+                            transparent
+                            opacity={0.9}
+                        />
+                        <Cone
+                            args={[coneSize, coneSize * 2.5, 8]}
+                            position={transformedConePos}
+                            rotation={getConeRotation(transformedDir)}
+                        >
+                            <meshStandardMaterial color={color} />
+                        </Cone>
+
+                        {/* Label with eigenvalue at transformed position */}
                         {showLabels && (
                             <Html
-                                position={scaledEnd}
+                                position={transformedEnd}
                                 center
                                 style={{
                                     color,
@@ -190,6 +202,21 @@ export function EigenvectorDisplay({
                                 λ={eigen.eigenvalue.toFixed(2)}
                             </Html>
                         )}
+
+                        {/* Negative direction (dashed, subtle) */}
+                        <Line
+                            points={[
+                                new THREE.Vector3(0, 0, 0),
+                                originalDir.clone().multiplyScalar(-length * 0.7),
+                            ]}
+                            color={color}
+                            lineWidth={1}
+                            transparent
+                            opacity={0.2}
+                            dashed
+                            dashSize={0.1}
+                            gapSize={0.08}
+                        />
                     </group>
                 );
             })}

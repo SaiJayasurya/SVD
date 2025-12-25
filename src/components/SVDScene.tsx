@@ -14,7 +14,7 @@ import { getTransformationAtProgress } from '../utils/svd';
 // Original visualization components
 import { TransformedSphere, IsoSpherePoints } from './TransformedSphere';
 import { TraceLineGroup } from './TraceLine';
-import { BoundingBox, TransformedAxes, ReferenceAxes } from './BoundingBox';
+import { BoundingBox, ReferenceAxes } from './BoundingBox';
 
 // Vector Laboratory components
 import { BasisVectors } from './BasisVectors';
@@ -32,7 +32,6 @@ interface SVDSceneProps {
     showPoints?: boolean;
     showTraceLines?: boolean;
     showBoundingBox?: boolean;
-    showAxes?: boolean;
     wireframeMode?: boolean;
     // Vector Laboratory
     showBasisVectors?: boolean;
@@ -53,7 +52,6 @@ function SceneContent({
     showPoints = true,
     showTraceLines = true,
     showBoundingBox = true,
-    showAxes = true,
     wireframeMode = false,
     showBasisVectors = false,
     showCube = false,
@@ -102,13 +100,8 @@ function SceneContent({
                 infiniteGrid
             />
 
-            {/* Reference axes (static) */}
-            {showAxes && <ReferenceAxes length={2.5} opacity={0.2} />}
-
-            {/* Transformed axes (basic) */}
-            {showAxes && !showBasisVectors && (
-                <TransformedAxes transformation={transformation} length={1.5} />
-            )}
+            {/* Reference axes (static) - Always visible */}
+            <ReferenceAxes length={2.5} opacity={0.3} />
 
             {/* ================================================================ */}
             {/* Original Visualizations */}
@@ -202,6 +195,7 @@ function SceneContent({
             {showEigenvectors && matrix && (
                 <EigenvectorDisplay
                     matrix={matrix}
+                    transformation={transformation}
                     length={1.5}
                     showLabels
                 />

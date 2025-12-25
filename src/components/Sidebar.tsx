@@ -36,8 +36,6 @@ interface SidebarProps {
     onShowTraceLinesChange: (show: boolean) => void;
     showBoundingBox: boolean;
     onShowBoundingBoxChange: (show: boolean) => void;
-    showAxes: boolean;
-    onShowAxesChange: (show: boolean) => void;
     wireframeMode: boolean;
     onWireframeModeChange: (wireframe: boolean) => void;
     // Vector Laboratory options
@@ -74,8 +72,6 @@ export function Sidebar({
     onShowTraceLinesChange,
     showBoundingBox,
     onShowBoundingBoxChange,
-    showAxes,
-    onShowAxesChange,
     wireframeMode,
     onWireframeModeChange,
     showBasisVectors,
@@ -180,12 +176,6 @@ export function Sidebar({
                         tooltip="Bounding Box"
                         checked={showBoundingBox}
                         onChange={onShowBoundingBoxChange}
-                    />
-                    <IconToggle
-                        icon={<AxesIcon />}
-                        tooltip="Axes"
-                        checked={showAxes}
-                        onChange={onShowAxesChange}
                     />
                     <IconToggle
                         icon={<WireframeIcon />}
@@ -332,15 +322,6 @@ function BoxIcon() {
         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
             <rect x="4" y="4" width="16" height="16" />
             <path d="M4 4 L10 10 M20 4 L14 10 M4 20 L10 14 M20 20 L14 14" />
-        </svg>
-    );
-}
-
-function AxesIcon() {
-    return (
-        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M12 20 V4 M12 4 L9 7 M12 4 L15 7" />
-            <path d="M4 12 H20 M20 12 L17 9 M20 12 L17 15" />
         </svg>
     );
 }
