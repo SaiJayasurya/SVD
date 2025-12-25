@@ -1,13 +1,17 @@
 /**
  * GridPlane - A 2D grid mesh that transforms with the matrix
  * Shows how a flat plane deforms under the SVD transformation
+ * 
+ * PERFORMANCE OPTIMIZATION:
+ * Instead of manually transforming vertices on the CPU,
+ * we use the group matrix to apply the transformation on the GPU.
  */
-import { useMemo, useRef, useEffect } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Line } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Matrix3x3 } from '../types';
-import { multiplyMatrixVector } from '../utils/svd';
+import { matrix3ToTHREE } from '../utils/svd';
 
 type PlaneOrientation = 'xy' | 'xz' | 'yz';
 
@@ -18,6 +22,13 @@ interface GridPlaneProps {
     orientation?: PlaneOrientation;
     showPoints?: boolean;
     pointSize?: number;
+}
+
+/**
+ * Applies Matrix3x3 to a THREE.Matrix4
+ */
+function updateMatrix4(mat4: THREE.Matrix4, m: Matrix3x3) {
+    mat4.set(...matrix3ToTHREE(m) as [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]);
 }
 
 /**
@@ -33,12 +44,11 @@ export function GridPlane({
     showPoints = true,
     pointSize = 0.04,
 }: GridPlaneProps) {
-    const pointsRef = useRef<THREE.Points>(null);
-    const geometryRef = useRef<THREE.BufferGeometry>(null);
+    const groupRef = useRef<THREE.Group>(null);
 
-    // Generate grid vertices based on orientation
-    const { baseVertices, colors, gridLines } = useMemo(() => {
-        const vertices: [number, number, number][] = [];
+    // Generate grid vertices and lines once
+    const { vertices, colors, lines } = useMemo(() => {
+        const points: [number, number, number][] = [];
         const colorArray: number[] = [];
         const step = (size * 2) / divisions;
 
@@ -60,7 +70,7 @@ export function GridPlane({
                         point = [0, u, v];
                         break;
                 }
-                vertices.push(point);
+                points.push(point);
 
                 // Color based on normalized position
                 const r = (u / size + 1) / 2;
@@ -71,15 +81,21 @@ export function GridPlane({
         }
 
         // Generate line segments for grid
-        const lines: { start: number; end: number }[] = [];
-        const n = divisions + 1; // points per row/column
+        const lineSegments: { points: [THREE.Vector3, THREE.Vector3]; color: THREE.Color }[] = [];
+        const n = divisions + 1;
 
         // Horizontal lines
         for (let i = 0; i <= divisions; i++) {
             for (let j = 0; j < divisions; j++) {
-                lines.push({
-                    start: i * n + j,
-                    end: i * n + j + 1,
+                const start = i * n + j;
+                const end = i * n + j + 1;
+                const r = (colorArray[start * 3] + colorArray[end * 3]) / 2;
+                const g = (colorArray[start * 3 + 1] + colorArray[end * 3 + 1]) / 2;
+                const b = (colorArray[start * 3 + 2] + colorArray[end * 3 + 2]) / 2;
+
+                lineSegments.push({
+                    points: [new THREE.Vector3(...points[start]), new THREE.Vector3(...points[end])],
+                    color: new THREE.Color(r, g, b)
                 });
             }
         }
@@ -87,78 +103,55 @@ export function GridPlane({
         // Vertical lines
         for (let i = 0; i < divisions; i++) {
             for (let j = 0; j <= divisions; j++) {
-                lines.push({
-                    start: i * n + j,
-                    end: (i + 1) * n + j,
+                const start = i * n + j;
+                const end = (i + 1) * n + j;
+                const r = (colorArray[start * 3] + colorArray[end * 3]) / 2;
+                const g = (colorArray[start * 3 + 1] + colorArray[end * 3 + 1]) / 2;
+                const b = (colorArray[start * 3 + 2] + colorArray[end * 3 + 2]) / 2;
+
+                lineSegments.push({
+                    points: [new THREE.Vector3(...points[start]), new THREE.Vector3(...points[end])],
+                    color: new THREE.Color(r, g, b)
                 });
             }
         }
 
         return {
-            baseVertices: vertices,
+            vertices: new Float32Array(points.flat()),
             colors: new Float32Array(colorArray),
-            gridLines: lines,
+            lines: lineSegments,
         };
     }, [size, divisions, orientation]);
 
-    // Set up geometry attributes
-    useEffect(() => {
-        if (geometryRef.current) {
-            const positions = new Float32Array(baseVertices.length * 3);
-            baseVertices.forEach((v, i) => {
-                positions[i * 3] = v[0];
-                positions[i * 3 + 1] = v[1];
-                positions[i * 3 + 2] = v[2];
-            });
-            geometryRef.current.setAttribute(
-                'position',
-                new THREE.BufferAttribute(positions, 3)
-            );
-            geometryRef.current.setAttribute(
-                'color',
-                new THREE.BufferAttribute(colors, 3)
-            );
-        }
-    }, [baseVertices, colors]);
-
-    // Transform vertices each frame
+    // Apply transformation every frame using group matrix
     useFrame(() => {
-        if (!geometryRef.current) return;
-        const posAttr = geometryRef.current.attributes.position;
-        if (!posAttr) return;
-
-        const positions = posAttr.array as Float32Array;
-        baseVertices.forEach((v, i) => {
-            const transformed = multiplyMatrixVector(transformation, v);
-            positions[i * 3] = transformed[0];
-            positions[i * 3 + 1] = transformed[1];
-            positions[i * 3 + 2] = transformed[2];
-        });
-        posAttr.needsUpdate = true;
+        if (!groupRef.current) return;
+        updateMatrix4(groupRef.current.matrix, transformation);
+        groupRef.current.matrixWorldNeedsUpdate = true;
     });
 
-    // Compute transformed line positions
-    const transformedLines = useMemo(() => {
-        return gridLines.map(({ start, end }) => {
-            const p1 = multiplyMatrixVector(transformation, baseVertices[start]);
-            const p2 = multiplyMatrixVector(transformation, baseVertices[end]);
-            // Blend colors of connected vertices
-            const r = (colors[start * 3] + colors[end * 3]) / 2;
-            const g = (colors[start * 3 + 1] + colors[end * 3 + 1]) / 2;
-            const b = (colors[start * 3 + 2] + colors[end * 3 + 2]) / 2;
-            return {
-                points: [p1, p2],
-                color: new THREE.Color(r, g, b),
-            };
-        });
-    }, [transformation, baseVertices, gridLines, colors]);
-
     return (
-        <group>
+        <group
+            ref={groupRef}
+            matrixAutoUpdate={false} // Handle matrix changes manually
+        >
             {/* Grid points */}
             {showPoints && (
-                <points ref={pointsRef}>
-                    <bufferGeometry ref={geometryRef} />
+                <points>
+                    <bufferGeometry>
+                        <bufferAttribute
+                            attach="attributes-position"
+                            count={vertices.length / 3}
+                            array={vertices}
+                            itemSize={3}
+                        />
+                        <bufferAttribute
+                            attach="attributes-color"
+                            count={colors.length / 3}
+                            array={colors}
+                            itemSize={3}
+                        />
+                    </bufferGeometry>
                     <pointsMaterial
                         size={pointSize}
                         vertexColors
@@ -170,13 +163,10 @@ export function GridPlane({
             )}
 
             {/* Grid lines */}
-            {transformedLines.map((line, i) => (
+            {lines.map((line, i) => (
                 <Line
                     key={i}
-                    points={[
-                        new THREE.Vector3(...line.points[0]),
-                        new THREE.Vector3(...line.points[1]),
-                    ]}
+                    points={line.points}
                     color={line.color}
                     lineWidth={1.5}
                     transparent

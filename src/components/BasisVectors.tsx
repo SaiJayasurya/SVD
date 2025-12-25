@@ -25,43 +25,26 @@ export function BasisVectors({
     showLabels = true,
     showOriginal = true,
 }: BasisVectorsProps) {
-    // Define basis vectors
-    const basisData = useMemo(() => {
-        const xEnd: [number, number, number] = [length, 0, 0];
-        const yEnd: [number, number, number] = [0, length, 0];
-        const zEnd: [number, number, number] = [0, 0, length];
+    // Define basis vectors - these update every frame during animation
+    // No useMemo here as the transformation changes every frame
+    const xEnd: [number, number, number] = [length, 0, 0];
+    const yEnd: [number, number, number] = [0, length, 0];
+    const zEnd: [number, number, number] = [0, 0, length];
 
-        // Transform the endpoints
-        const transformedX = multiplyMatrixVector(transformation, xEnd);
-        const transformedY = multiplyMatrixVector(transformation, yEnd);
-        const transformedZ = multiplyMatrixVector(transformation, zEnd);
+    const transformedX = multiplyMatrixVector(transformation, xEnd);
+    const transformedY = multiplyMatrixVector(transformation, yEnd);
+    const transformedZ = multiplyMatrixVector(transformation, zEnd);
 
-        return [
-            {
-                name: 'î',
-                original: xEnd,
-                transformed: transformedX,
-                color: '#ef4444', // Red
-            },
-            {
-                name: 'ĵ',
-                original: yEnd,
-                transformed: transformedY,
-                color: '#22c55e', // Green
-            },
-            {
-                name: 'k̂',
-                original: zEnd,
-                transformed: transformedZ,
-                color: '#3b82f6', // Blue
-            },
-        ];
-    }, [transformation, length]);
+    const basisData = [
+        { name: 'î', original: xEnd, transformed: transformedX, color: '#ef4444' },
+        { name: 'ĵ', original: yEnd, transformed: transformedY, color: '#22c55e' },
+        { name: 'k̂', original: zEnd, transformed: transformedZ, color: '#3b82f6' },
+    ];
 
     return (
         <group>
             {basisData.map((axis, i) => (
-                <group key={i}>
+                <group key={axis.name}>
                     {/* Original vector (dashed) */}
                     {showOriginal && (
                         <Line
@@ -128,50 +111,35 @@ function ArrowVector({
     lineWidth = 2,
     coneSize = 0.08,
 }: ArrowVectorProps) {
-    // Calculate direction and rotation for cone
-    const direction = useMemo(() => {
-        const dir = new THREE.Vector3(
-            end[0] - start[0],
-            end[1] - start[1],
-            end[2] - start[2]
-        );
-        return dir.normalize();
-    }, [start, end]);
+    // No useMemo here as end changes every frame during animation
+    const dir = new THREE.Vector3(
+        end[0] - start[0],
+        end[1] - start[1],
+        end[2] - start[2]
+    );
+    const len = dir.length();
+    const direction = len > 0.0001 ? dir.normalize() : new THREE.Vector3(0, 1, 0);
 
-    // Position cone slightly before end point
-    const conePosition = useMemo(() => {
-        const offset = coneSize * 1.5;
-        return [
-            end[0] - direction.x * offset,
-            end[1] - direction.y * offset,
-            end[2] - direction.z * offset,
-        ] as [number, number, number];
-    }, [end, direction, coneSize]);
+    const offset = coneSize * 1.5;
+    const conePosition = new THREE.Vector3(
+        end[0] - direction.x * offset,
+        end[1] - direction.y * offset,
+        end[2] - direction.z * offset
+    );
 
-    // Calculate rotation to point cone in direction
-    const rotation = useMemo(() => {
-        const quaternion = new THREE.Quaternion();
-        quaternion.setFromUnitVectors(
-            new THREE.Vector3(0, 1, 0), // Default cone points up (+Y)
-            direction
-        );
-        return new THREE.Euler().setFromQuaternion(quaternion);
-    }, [direction]);
+    const quaternion = new THREE.Quaternion();
+    quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+    const rotation = new THREE.Euler().setFromQuaternion(quaternion);
 
     return (
         <group>
-            {/* Line segment */}
             <Line
-                points={[
-                    new THREE.Vector3(...start),
-                    new THREE.Vector3(...conePosition),
-                ]}
+                points={[new THREE.Vector3(...start), conePosition]}
                 color={color}
                 lineWidth={lineWidth}
                 transparent
                 opacity={0.9}
             />
-            {/* Arrow cone */}
             <Cone
                 args={[coneSize, coneSize * 2.5, 8]}
                 position={conePosition}
@@ -191,26 +159,17 @@ interface SingleVectorProps {
 
 /**
  * Display a single vector and its transformation
- * Shows original (cyan) and transformed (magenta) vectors
  */
 export function SingleVector({
     vector,
     transformation,
     showTransformed = true,
 }: SingleVectorProps) {
-    const transformedVector = useMemo(
-        () => multiplyMatrixVector(transformation, vector),
-        [transformation, vector]
-    );
+    const transformedVector = multiplyMatrixVector(transformation, vector);
 
     return (
         <group>
-            {/* Original vector */}
-            <ArrowVector
-                start={[0, 0, 0]}
-                end={vector}
-                color="#06b6d4" // Cyan
-            />
+            <ArrowVector start={[0, 0, 0]} end={vector} color="#06b6d4" />
             <Html
                 position={vector}
                 center
@@ -225,14 +184,9 @@ export function SingleVector({
                 v
             </Html>
 
-            {/* Transformed vector */}
             {showTransformed && (
                 <>
-                    <ArrowVector
-                        start={[0, 0, 0]}
-                        end={transformedVector}
-                        color="#d946ef" // Magenta
-                    />
+                    <ArrowVector start={[0, 0, 0]} end={transformedVector} color="#d946ef" />
                     <Html
                         position={transformedVector}
                         center

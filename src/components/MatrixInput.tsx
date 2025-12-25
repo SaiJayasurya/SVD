@@ -1,7 +1,11 @@
 /**
  * MatrixInput - Editable 3x3 matrix grid with proper bracket styling
+ * 
+ * UX IMPROVEMENT:
+ * Uses local string state per cell to allow typing negative signs and decimals
+ * without aggressive parsing blocking the input.
  */
-import { useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import type { Matrix3x3 } from '../types';
 
 interface MatrixInputProps {
@@ -17,19 +21,6 @@ export function MatrixInput({
     disabled = false,
     label = 'Matrix A',
 }: MatrixInputProps) {
-    const handleCellChange = useCallback((row: number, col: number, value: string) => {
-        const numValue = parseFloat(value);
-        if (isNaN(numValue)) return;
-
-        const newMatrix: Matrix3x3 = [
-            [...matrix[0]] as [number, number, number],
-            [...matrix[1]] as [number, number, number],
-            [...matrix[2]] as [number, number, number],
-        ];
-        newMatrix[row][col] = numValue;
-        onChange(newMatrix);
-    }, [matrix, onChange]);
-
     return (
         <div className="space-y-2">
             {label && (
@@ -55,14 +46,19 @@ export function MatrixInput({
                 <div className="grid grid-cols-3 gap-1">
                     {matrix.map((row, i) =>
                         row.map((value, j) => (
-                            <input
+                            <MatrixCell
                                 key={`${i}-${j}`}
-                                type="number"
-                                step="0.1"
-                                value={value.toFixed(2)}
-                                onChange={(e) => handleCellChange(i, j, e.target.value)}
+                                value={value}
+                                onChange={(numValue) => {
+                                    const newMatrix: Matrix3x3 = [
+                                        [...matrix[0]] as [number, number, number],
+                                        [...matrix[1]] as [number, number, number],
+                                        [...matrix[2]] as [number, number, number],
+                                    ];
+                                    newMatrix[i][j] = numValue;
+                                    onChange(newMatrix);
+                                }}
                                 disabled={disabled}
-                                className="matrix-cell"
                             />
                         ))
                     )}
@@ -82,6 +78,62 @@ export function MatrixInput({
                 </div>
             </div>
         </div>
+    );
+}
+
+interface MatrixCellProps {
+    value: number;
+    onChange: (value: number) => void;
+    disabled: boolean;
+}
+
+/**
+ * Individual cell with local string state for better entry UX
+ */
+function MatrixCell({ value, onChange, disabled }: MatrixCellProps) {
+    const [localValue, setLocalValue] = useState(value.toString());
+
+    // Update local value when prop changes (e.g. from preset)
+    useEffect(() => {
+        // Only update if the parsed local value is different from the prop
+        // This avoids cursor jumps while typing
+        if (parseFloat(localValue) !== value) {
+            setLocalValue(value.toFixed(2));
+        }
+    }, [value]);
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const val = e.target.value;
+        setLocalValue(val);
+
+        // Try to parse and update parent if it's a valid number
+        // Allowing empty string or just a minus sign to remain in local state
+        const parsed = parseFloat(val);
+        if (!isNaN(parsed) && val !== '' && val !== '-' && val !== '.') {
+            onChange(parsed);
+        }
+    };
+
+    const handleBlur = () => {
+        // On blur, ensure valid number and format
+        const parsed = parseFloat(localValue);
+        if (isNaN(parsed)) {
+            setLocalValue(value.toFixed(2));
+        } else {
+            setLocalValue(parsed.toFixed(2));
+        }
+    };
+
+    return (
+        <input
+            type="text"
+            inputMode="decimal"
+            value={localValue}
+            onChange={handleChange}
+            onBlur={handleBlur}
+            disabled={disabled}
+            className="matrix-cell text-center"
+        />
     );
 }
 

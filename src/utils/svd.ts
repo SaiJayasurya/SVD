@@ -390,3 +390,17 @@ export function matrixToLatex(m: Matrix3x3, name?: string): string {
 export function sigmaToLatex(s: Vector3): string {
     return `\\Sigma = \\begin{bmatrix} ${formatNumber(s[0])} & 0 & 0 \\\\ 0 & ${formatNumber(s[1])} & 0 \\\\ 0 & 0 & ${formatNumber(s[2])} \\end{bmatrix}`;
 }
+
+/**
+ * Converts a Matrix3x3 to a THREE.Matrix4 for Three.js transformations
+ */
+export function matrix3ToTHREE(m: Matrix3x3): any {
+    // We return 'any' or specifically the format Three.js expects
+    // Note: Matrix3x3 is row-major, THREE.Matrix4.set is also row-major
+    return [
+        m[0][0], m[0][1], m[0][2], 0,
+        m[1][0], m[1][1], m[1][2], 0,
+        m[2][0], m[2][1], m[2][2], 0,
+        0, 0, 0, 1
+    ];
+}
