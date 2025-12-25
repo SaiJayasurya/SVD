@@ -33,7 +33,7 @@ export function computeEigen(matrix: Matrix3x3): Vector3[] {
             }
         }
         return results;
-    } catch (e) {
+    } catch {
         return [];
     }
 }
@@ -64,8 +64,8 @@ export function computeSVD(inputMatrix: Matrix3x3): SVDResult {
         // If det(U) == -1, we flip a column of U and negate the corresponding sigma.
         // If det(V) == -1, we flip a column of V (and Vt) and negate that sigma again.
 
-        let detU = determinant3x3(U);
-        let sValues: Vector3 = [...S];
+        const detU = determinant3x3(U);
+        const sValues: Vector3 = [...S];
 
         if (detU < 0) {
             U = flipColumn(U, 2);
@@ -73,7 +73,7 @@ export function computeSVD(inputMatrix: Matrix3x3): SVDResult {
         }
 
         let Vt = transposeMatrix(V);
-        let detVt = determinant3x3(Vt);
+        const detVt = determinant3x3(Vt);
 
         if (detVt < 0) {
             V = flipColumn(V, 2);
@@ -427,10 +427,14 @@ export function sigmaToLatex(s: Vector3): string {
 }
 
 /**
- * Converts a Matrix3x3 to a THREE.Matrix4 for Three.js transformations
+ * Converts a Matrix3x3 to a THREE.Matrix4 array for Three.js transformations
  */
-export function matrix3ToTHREE(m: Matrix3x3): any {
-    // We return 'any' or specifically the format Three.js expects
+export function matrix3ToTHREE(m: Matrix3x3): [
+    number, number, number, number,
+    number, number, number, number,
+    number, number, number, number,
+    number, number, number, number
+] {
     // Note: Matrix3x3 is row-major, THREE.Matrix4.set is also row-major
     return [
         m[0][0], m[0][1], m[0][2], 0,

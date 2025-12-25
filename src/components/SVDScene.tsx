@@ -8,6 +8,7 @@
 import { Suspense, useRef, useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Environment, Grid, PerspectiveCamera } from '@react-three/drei';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { SVDResult, Matrix3x3 } from '../types';
 import { getTransformationAtProgress } from '../utils/svd';
 
@@ -65,7 +66,7 @@ function SceneContent({
     const transformation: Matrix3x3 = getTransformationAtProgress(svd, progress);
 
     // Ref for OrbitControls - shared with DraggableVector
-    const controlsRef = useRef<any>(null);
+    const controlsRef = useRef<OrbitControlsImpl>(null);
 
     // Set global ref for DraggableVector to access
     useEffect(() => {

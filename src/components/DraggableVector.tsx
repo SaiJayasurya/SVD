@@ -8,13 +8,14 @@ import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import { Line, Sphere, Html, Cone } from '@react-three/drei';
 import * as THREE from 'three';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { Matrix3x3, Vector3 as V3 } from '../types';
 import { multiplyMatrixVector } from '../utils/svd';
 
 // Global state for OrbitControls - set by SVDScene
-let orbitControlsRef: { current: any } | null = null;
+let orbitControlsRef: { current: OrbitControlsImpl | null } | null = null;
 
-export function setOrbitControlsRef(ref: { current: any }) {
+export function setOrbitControlsRef(ref: { current: OrbitControlsImpl | null }) {
     orbitControlsRef = ref;
 }
 
