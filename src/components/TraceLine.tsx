@@ -1,11 +1,9 @@
-/**
- * TraceLine - Ghost trajectory paths showing vector journey through SVD phases
- */
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { Line } from '@react-three/drei';
+import { Matrix, EigenvalueDecomposition } from 'ml-matrix';
 import type { Matrix3x3, Vector3 } from '../types';
-import { multiplyMatrixVector, identityMatrix, createScalingMatrix, multiplyMatrices } from '../utils/svd';
+import { multiplyMatrixVector, identityMatrix, createScalingMatrix, multiplyMatrices, computeEigen } from '../utils/svd';
 import type { SVDResult } from '../types';
 
 interface TraceLineProps {
@@ -95,28 +93,104 @@ interface TraceLineGroupProps {
     svd: SVDResult;
     progress: number;
     radius?: number;
+    // Visualization flags
+    showSphere?: boolean;
+    showCube?: boolean;
+    showBasisVectors?: boolean;
+    showDraggableVector?: boolean;
+    draggableVector?: [number, number, number];
+    showEigenvectors?: boolean;
+    matrix?: Matrix3x3;
 }
 
 /**
  * Group of trace lines for multiple vectors on the sphere
+ * Dynamically updates based on visible elements
  */
 export function TraceLineGroup({
     svd,
     progress,
     radius = 1,
+    showSphere,
+    showCube,
+    showBasisVectors,
+    showDraggableVector,
+    draggableVector,
+    showEigenvectors,
+    matrix,
 }: TraceLineGroupProps) {
-    // Select representative vectors on the sphere
-    const traceVectors: { point: Vector3; color: string }[] = useMemo(() => [
-        { point: [radius, 0, 0], color: '#ff4444' },      // +X (red)
-        { point: [-radius, 0, 0], color: '#ff8888' },     // -X (light red)
-        { point: [0, radius, 0], color: '#44ff44' },      // +Y (green)
-        { point: [0, -radius, 0], color: '#88ff88' },     // -Y (light green)
-        { point: [0, 0, radius], color: '#4444ff' },      // +Z (blue)
-        { point: [0, 0, -radius], color: '#8888ff' },     // -Z (light blue)
-        // Diagonal vectors
-        { point: [radius * 0.577, radius * 0.577, radius * 0.577], color: '#ffff44' },
-        { point: [-radius * 0.577, -radius * 0.577, -radius * 0.577], color: '#ff44ff' },
-    ], [radius]);
+    // Generate trace points based on active visualizations
+    const traceVectors: { point: Vector3; color: string }[] = useMemo(() => {
+        const points: { point: Vector3; color: string }[] = [];
+
+        // 1. Sphere Points (Fibonacci Sphere)
+        if (showSphere) {
+            const numPoints = 24;
+            const phi = Math.PI * (3 - Math.sqrt(5));
+
+            for (let i = 0; i < numPoints; i++) {
+                const y = 1 - (i / (numPoints - 1)) * 2;
+                const r = Math.sqrt(1 - y * y);
+                const theta = phi * i;
+                const x = Math.cos(theta) * r;
+                const z = Math.sin(theta) * r;
+
+                const px = x * radius;
+                const py = y * radius;
+                const pz = z * radius;
+
+                const rCol = Math.round(((x + 1) / 2) * 255);
+                const gCol = Math.round(((y + 1) / 2) * 255);
+                const bCol = Math.round(((z + 1) / 2) * 255);
+
+                points.push({
+                    point: [px, py, pz],
+                    color: `rgb(${rCol}, ${gCol}, ${bCol})`
+                });
+            }
+        }
+
+        // 2. Cube Corners
+        if (showCube) {
+            const size = 0.8;
+            const corners: Vector3[] = [
+                [size, size, size], [size, size, -size], [size, -size, size], [size, -size, -size],
+                [-size, size, size], [-size, size, -size], [-size, -size, size], [-size, -size, -size]
+            ];
+            corners.forEach(p => points.push({ point: p, color: '#fbbf24' }));
+        }
+
+        // 3. Basis Vectors
+        if (showBasisVectors) {
+            const len = 1.5;
+            points.push({ point: [len, 0, 0], color: '#ef4444' });
+            points.push({ point: [0, len, 0], color: '#22c55e' });
+            points.push({ point: [0, 0, len], color: '#3b82f6' });
+        }
+
+        // 4. Draggable Vector
+        if (showDraggableVector && draggableVector) {
+            points.push({
+                point: draggableVector,
+                color: '#d946ef' // Magenta/Pink to match UI
+            });
+        }
+
+        // 5. Eigenvectors
+        if (showEigenvectors && matrix) {
+            const eigenvectors = computeEigen(matrix);
+            const len = 1.5; // Match EigenvectorDisplay length
+
+            eigenvectors.forEach(v => {
+                points.push({
+                    point: [v[0] * len, v[1] * len, v[2] * len],
+                    color: '#fbbf24' // Yellow/Amber to match EigenvectorDisplay
+                });
+            });
+        }
+
+        return points;
+    }, [radius, showSphere, showCube, showBasisVectors, showDraggableVector, draggableVector, showEigenvectors, matrix, svd]);
 
     return (
         <group>
@@ -127,7 +201,7 @@ export function TraceLineGroup({
                     svd={svd}
                     progress={progress}
                     color={vec.color}
-                    lineWidth={2}
+                    lineWidth={1.5}
                 />
             ))}
         </group>

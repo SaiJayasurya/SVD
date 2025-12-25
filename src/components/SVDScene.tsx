@@ -38,6 +38,7 @@ interface SVDSceneProps {
     showCube?: boolean;
     showGridPlane?: boolean;
     showDraggableVector?: boolean;
+    draggableVector?: [number, number, number];
     showEigenvectors?: boolean;
 }
 
@@ -57,6 +58,7 @@ function SceneContent({
     showCube = false,
     showGridPlane = false,
     showDraggableVector = false,
+    draggableVector,
     showEigenvectors = false,
 }: SVDSceneProps) {
     // Compute the current transformation matrix based on progress
@@ -73,9 +75,11 @@ function SceneContent({
     return (
         <>
             {/* Camera and Controls */}
-            <PerspectiveCamera makeDefault position={[4, 3, 4]} fov={50} />
+            {/* Lowered Y slightly to [4, 2, 4] to improve vertical centering perspective */}
+            <PerspectiveCamera makeDefault position={[4, 2, 4]} fov={50} />
             <OrbitControls
                 ref={controlsRef}
+                target={[0, 0, 0]} // Ensure we look exactly at the center
                 enableDamping
                 dampingFactor={0.05}
                 minDistance={2}
@@ -86,9 +90,9 @@ function SceneContent({
 
             {/* Lighting */}
             <ambientLight intensity={0.4} />
-            <directionalLight position={[5, 5, 5]} intensity={0.8} castShadow />
-            <directionalLight position={[-5, -5, -5]} intensity={0.3} />
-            <pointLight position={[0, 0, 0]} intensity={0.2} color="#6366f1" />
+            <directionalLight position={[5, 5, 5]} intensity={0.8} castShadow color="#fff7ed" /> {/* Warm white */}
+            <directionalLight position={[-5, -5, -5]} intensity={0.3} color="#fcd34d" /> {/* Amber tint */}
+            <pointLight position={[0, 0, 0]} intensity={0.5} color="#f59e0b" /> {/* Bright Amber center */}
 
             {/* Environment for reflections */}
             <Environment preset="night" />
@@ -99,10 +103,10 @@ function SceneContent({
                 position={[0, -2, 0]}
                 cellSize={0.5}
                 cellThickness={0.5}
-                cellColor="#334155"
+                cellColor="#44403c" // Warm grey
                 sectionSize={2}
                 sectionThickness={1}
-                sectionColor="#475569"
+                sectionColor="#57534e" // Lighter warm grey
                 fadeDistance={15}
                 fadeStrength={1}
                 followCamera={false}
@@ -117,13 +121,26 @@ function SceneContent({
             {/* ================================================================ */}
 
             {/* Main transformed sphere */}
+            {/* Main transformed sphere (Surface) */}
             {showSphere && (
                 <TransformedSphere
                     transformation={transformation}
                     radius={1}
                     segments={32}
-                    opacity={wireframeMode ? 0.3 : 0.85}
-                    wireframe={wireframeMode}
+                    opacity={0.85}
+                    wireframe={false}
+                />
+            )}
+
+            {/* Wireframe (Overlay or Standalone) */}
+            {wireframeMode && (
+                <TransformedSphere
+                    transformation={transformation}
+                    // Add slight radius offset to prevent z-fighting when overlaying on surface
+                    radius={showSphere ? 1.002 : 1}
+                    segments={32}
+                    opacity={0.4}
+                    wireframe={true}
                 />
             )}
 
@@ -143,6 +160,13 @@ function SceneContent({
                     svd={svd}
                     progress={progress}
                     radius={1}
+                    showSphere={showSphere}
+                    showCube={showCube}
+                    showBasisVectors={showBasisVectors}
+                    showDraggableVector={showDraggableVector}
+                    draggableVector={draggableVector}
+                    showEigenvectors={showEigenvectors}
+                    matrix={matrix}
                 />
             )}
 
@@ -151,7 +175,7 @@ function SceneContent({
                 <BoundingBox
                     transformation={transformation}
                     size={1}
-                    color="#8b5cf6"
+                    color="#f59e0b" // Warm Amber
                     lineWidth={1.5}
                     opacity={0.5}
                 />
@@ -217,6 +241,11 @@ function SceneContent({
  * Main SVD Scene wrapper with Canvas
  */
 export function SVDScene(props: SVDSceneProps) {
+    // Determine background color based on theme (approximate match to --background)
+    // hsl(20, 20%, 6%) => #120e0b (Very dark warm brown/black)
+    const bgColor = '#120e0b';
+    const fogColor = '#120e0b';
+
     return (
         <Canvas
             shadows
@@ -230,8 +259,8 @@ export function SVDScene(props: SVDSceneProps) {
                 background: 'transparent',
             }}
         >
-            <color attach="background" args={['#0a0a1a']} />
-            <fog attach="fog" args={['#0a0a1a', 10, 25]} />
+            <color attach="background" args={[bgColor]} />
+            <fog attach="fog" args={[fogColor, 10, 25]} />
 
             <Suspense fallback={null}>
                 <SceneContent {...props} />
