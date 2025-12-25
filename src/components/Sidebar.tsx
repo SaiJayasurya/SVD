@@ -1,32 +1,21 @@
 /**
  * Sidebar - Control panel for SVD visualization
- * 
- * Includes:
- * - Matrix input (direct values or SVD constructor)
- * - Animation controls
- * - Display options (original visualizations)
- * - Vector Laboratory toggles (new visualizations)
- * - SVD decomposition display
  */
-import { useState } from 'react';
-import type { Matrix3x3, SVDResult } from '../types';
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import type { Matrix3x3, SVDResult, MatrixPreset } from '../types';
 import { MatrixInput } from './MatrixInput';
 import { MatrixPresets } from './MatrixPresets';
 import { SVDConstructor } from './SVDConstructor';
-import { AnimationSlider } from './AnimationSlider';
 import { SVDDisplay, SVDInfoBadge } from './SVDDisplay';
+import { cn } from '../utils/cn';
+import { ChevronDown, ChevronRight, Info } from 'lucide-react';
 
 interface SidebarProps {
     matrix: Matrix3x3;
     svd: SVDResult;
     onMatrixChange: (matrix: Matrix3x3) => void;
-    progress: number;
-    onProgressChange: (progress: number) => void;
-    isPlaying: boolean;
-    onPlayPause: () => void;
-    onReset: () => void;
-    speed: number;
-    onSpeedChange: (speed: number) => void;
+    onPresetSelect: (preset: MatrixPreset) => void;
     // Original display options
     showSphere: boolean;
     onShowSphereChange: (show: boolean) => void;
@@ -59,13 +48,6 @@ export function Sidebar({
     matrix,
     svd,
     onMatrixChange,
-    progress,
-    onProgressChange,
-    isPlaying,
-    onPlayPause,
-    onReset,
-    speed,
-    onSpeedChange,
     showSphere,
     onShowSphereChange,
     showPoints,
@@ -88,226 +70,180 @@ export function Sidebar({
     onDraggableVectorChange,
     showEigenvectors,
     onShowEigenvectorsChange,
+    onPresetSelect,
 }: SidebarProps) {
     const [inputMode, setInputMode] = useState<InputMode>('direct');
     const [showSVDDetails, setShowSVDDetails] = useState(false);
 
     return (
-        <div className="w-[22rem] h-full overflow-y-auto glass-card flex flex-col gap-5 p-5">
+        <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="w-[22rem] h-full shrink-0 overflow-y-auto bg-card/80 backdrop-blur-md border-r border-border flex flex-col gap-3 p-4 pb-8 shadow-2xl z-20"
+        >
             {/* Header */}
-            <div className="flex items-center justify-between">
-                <h1 className="text-xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
+            <div className="flex items-center justify-between shrink-0">
+                <h1 className="text-xl font-bold font-heading bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
                     SVD Visualizer
                 </h1>
                 <SVDInfoBadge svd={svd} />
             </div>
 
             {/* Input Mode Tabs */}
-            <div className="flex gap-2">
+            <div className="grid grid-cols-2 gap-1 bg-muted/50 p-1 rounded-lg shrink-0">
                 <button
                     onClick={() => setInputMode('direct')}
-                    className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-colors border ${inputMode === 'direct'
-                        ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/50'
-                        : 'bg-slate-700/30 text-slate-400 hover:text-slate-200 border-transparent'
-                        }`}
+                    className={cn(
+                        "py-1.5 px-3 rounded-md text-xs font-medium transition-all duration-300",
+                        inputMode === 'direct'
+                            ? "bg-background text-primary shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                    )}
                 >
                     Matrix
                 </button>
                 <button
                     onClick={() => setInputMode('constructor')}
-                    className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-colors border ${inputMode === 'constructor'
-                        ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/50'
-                        : 'bg-slate-700/30 text-slate-400 hover:text-slate-200 border-transparent'
-                        }`}
+                    className={cn(
+                        "py-1.5 px-3 rounded-md text-xs font-medium transition-all duration-300",
+                        inputMode === 'constructor'
+                            ? "bg-background text-primary shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                    )}
                 >
                     Constructor
                 </button>
             </div>
 
             {/* Matrix Input Section */}
-            {inputMode === 'direct' ? (
-                <div className="space-y-4">
-                    <MatrixInput
-                        matrix={matrix}
-                        onChange={onMatrixChange}
-                        label="Matrix A"
-                    />
-                    <MatrixPresets onSelect={onMatrixChange} />
+            <AnimatePresence mode="wait">
+                <motion.div
+                    key={inputMode}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.2 }}
+                    className="shrink-0"
+                >
+                    {inputMode === 'direct' ? (
+                        <div className="space-y-4">
+                            <MatrixInput
+                                matrix={matrix}
+                                onChange={onMatrixChange}
+                                label="Matrix A"
+                            />
+                            <MatrixPresets onSelect={onPresetSelect} />
+                        </div>
+                    ) : (
+                        <SVDConstructor onMatrixChange={onMatrixChange} svd={svd} />
+                    )}
+                </motion.div>
+            </AnimatePresence>
+
+            <div className="h-px bg-border/50 shrink-0" />
+
+            {/* Visualization Groups - Labeled Compact Grid */}
+            <div className="space-y-3 shrink-0">
+                {/* Visuals */}
+                <div className="space-y-1.5">
+                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest px-1">Visuals</span>
+                    <div className="grid grid-cols-2 gap-2">
+                        <LabeledToggle label="Surface" icon={<SphereIcon />} checked={showSphere} onChange={onShowSphereChange} />
+                        <LabeledToggle label="Wireframe" icon={<WireframeIcon />} checked={wireframeMode} onChange={onWireframeModeChange} />
+                        <LabeledToggle label="Points" icon={<PointsIcon />} checked={showPoints} onChange={onShowPointsChange} />
+                        <LabeledToggle label="Bounding Box" icon={<BoxIcon />} checked={showBoundingBox} onChange={onShowBoundingBoxChange} />
+                    </div>
                 </div>
-            ) : (
-                <SVDConstructor onMatrixChange={onMatrixChange} svd={svd} />
-            )}
 
-            <hr className="border-slate-700/50" />
-
-            {/* Animation Controls */}
-            <AnimationSlider
-                progress={progress}
-                onChange={onProgressChange}
-                isPlaying={isPlaying}
-                onPlayPause={onPlayPause}
-                onReset={onReset}
-                speed={speed}
-                onSpeedChange={onSpeedChange}
-            />
-
-            <hr className="border-slate-700/50" />
-
-            {/* Display Options - Original */}
-            <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-300">Display</span>
-                <div className="flex gap-1.5">
-                    <IconToggle
-                        icon={<SphereIcon />}
-                        tooltip="RGB Sphere"
-                        checked={showSphere}
-                        onChange={onShowSphereChange}
-                    />
-                    <IconToggle
-                        icon={<PointsIcon />}
-                        tooltip="Points"
-                        checked={showPoints}
-                        onChange={onShowPointsChange}
-                    />
-                    <IconToggle
-                        icon={<TraceIcon />}
-                        tooltip="Trace Lines"
-                        checked={showTraceLines}
-                        onChange={onShowTraceLinesChange}
-                    />
-                    <IconToggle
-                        icon={<BoxIcon />}
-                        tooltip="Bounding Box"
-                        checked={showBoundingBox}
-                        onChange={onShowBoundingBoxChange}
-                    />
-                    <IconToggle
-                        icon={<WireframeIcon />}
-                        tooltip="Wireframe"
-                        checked={wireframeMode}
-                        onChange={onWireframeModeChange}
-                    />
+                {/* Geometry */}
+                <div className="space-y-1.5">
+                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest px-1">Geometry</span>
+                    <div className="grid grid-cols-2 gap-2">
+                        <LabeledToggle label="Basis Vectors" icon={<BasisIcon />} checked={showBasisVectors} onChange={onShowBasisVectorsChange} />
+                        <LabeledToggle label="Grid Plane" icon={<GridIcon />} checked={showGridPlane} onChange={onShowGridPlaneChange} />
+                        <LabeledToggle label="Unit Cube" icon={<CubeIcon />} checked={showCube} onChange={onShowCubeChange} />
+                        <LabeledToggle label="Custom Vector" icon={<VectorIcon />} checked={showDraggableVector} onChange={onShowDraggableVectorChange} />
+                    </div>
                 </div>
-            </div>
 
-            {/* Vector Laboratory */}
-            <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-amber-400">Vector Lab</span>
-                <div className="flex gap-1.5">
-                    <IconToggle
-                        icon={<BasisIcon />}
-                        tooltip="Basis Vectors (î,ĵ,k̂)"
-                        checked={showBasisVectors}
-                        onChange={onShowBasisVectorsChange}
-                    />
-                    <IconToggle
-                        icon={<CubeIcon />}
-                        tooltip="Cube"
-                        checked={showCube}
-                        onChange={onShowCubeChange}
-                    />
-                    <IconToggle
-                        icon={<GridIcon />}
-                        tooltip="Grid Plane"
-                        checked={showGridPlane}
-                        onChange={onShowGridPlaneChange}
-                    />
-                    <IconToggle
-                        icon={<VectorIcon />}
-                        tooltip="Draggable Vector"
-                        checked={showDraggableVector}
-                        onChange={onShowDraggableVectorChange}
-                    />
-                    <IconToggle
-                        icon={<EigenIcon />}
-                        tooltip="Eigenvectors"
-                        checked={showEigenvectors}
-                        onChange={onShowEigenvectorsChange}
-                    />
+                {/* Analysis */}
+                <div className="space-y-1.5">
+                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest px-1">Analysis</span>
+                    <div className="grid grid-cols-2 gap-2">
+                        <LabeledToggle label="Trace Lines" icon={<TraceIcon />} checked={showTraceLines} onChange={onShowTraceLinesChange} />
+                        <LabeledToggle label="Eigenvectors" icon={<EigenIcon />} checked={showEigenvectors} onChange={onShowEigenvectorsChange} />
+                    </div>
                 </div>
             </div>
 
             {/* Vector Input - shows when Draggable Vector is enabled */}
-            {showDraggableVector && (
-                <div className="space-y-2">
-                    <span className="text-xs font-medium text-cyan-400">Vector v</span>
-                    <div className="flex gap-2">
-                        <div className="flex-1">
-                            <label className="text-[10px] text-slate-500">X</label>
-                            <input
-                                type="number"
-                                step="0.1"
-                                value={draggableVector[0].toFixed(2)}
-                                onChange={(e) => onDraggableVectorChange([
-                                    parseFloat(e.target.value) || 0,
-                                    draggableVector[1],
-                                    draggableVector[2]
-                                ])}
-                                className="w-full bg-slate-800/50 border border-slate-700 rounded px-2 py-1 text-sm text-cyan-300 font-mono"
-                            />
+            <AnimatePresence>
+                {showDraggableVector && (
+                    <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className="space-y-2 overflow-hidden shrink-0"
+                    >
+                        <span className="text-xs font-medium text-accent-foreground/80 flex items-center gap-2">
+                            <VectorIcon /> Custom Vector
+                        </span>
+                        <div className="grid grid-cols-3 gap-2">
+                            {['X', 'Y', 'Z'].map((axis, i) => (
+                                <div key={axis} className="space-y-1">
+                                    <label className="text-[10px] text-muted-foreground font-bold">{axis}</label>
+                                    <input
+                                        type="number"
+                                        step="0.1"
+                                        value={draggableVector[i].toFixed(2)}
+                                        onChange={(e) => {
+                                            const newVec = [...draggableVector] as [number, number, number];
+                                            newVec[i] = parseFloat(e.target.value) || 0;
+                                            onDraggableVectorChange(newVec);
+                                        }}
+                                        className="w-full bg-input/50 border border-input rounded-md px-2 py-1 text-xs font-mono text-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                                    />
+                                </div>
+                            ))}
                         </div>
-                        <div className="flex-1">
-                            <label className="text-[10px] text-slate-500">Y</label>
-                            <input
-                                type="number"
-                                step="0.1"
-                                value={draggableVector[1].toFixed(2)}
-                                onChange={(e) => onDraggableVectorChange([
-                                    draggableVector[0],
-                                    parseFloat(e.target.value) || 0,
-                                    draggableVector[2]
-                                ])}
-                                className="w-full bg-slate-800/50 border border-slate-700 rounded px-2 py-1 text-sm text-cyan-300 font-mono"
-                            />
-                        </div>
-                        <div className="flex-1">
-                            <label className="text-[10px] text-slate-500">Z</label>
-                            <input
-                                type="number"
-                                step="0.1"
-                                value={draggableVector[2].toFixed(2)}
-                                onChange={(e) => onDraggableVectorChange([
-                                    draggableVector[0],
-                                    draggableVector[1],
-                                    parseFloat(e.target.value) || 0
-                                ])}
-                                className="w-full bg-slate-800/50 border border-slate-700 rounded px-2 py-1 text-sm text-cyan-300 font-mono"
-                            />
-                        </div>
-                    </div>
-                </div>
-            )}
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
-            <hr className="border-slate-700/50" />
+            <div className="h-px bg-border/50 shrink-0" />
 
-            {/* SVD Display - Collapsible */}
-            <div>
+            {/* SVD Display - Collapsible with compact mode */}
+            <div className="bg-muted/30 rounded-xl overflow-hidden border border-border/50 shrink-0">
                 <button
                     onClick={() => setShowSVDDetails(!showSVDDetails)}
-                    className="flex items-center justify-between w-full text-sm font-medium text-slate-300 hover:text-slate-100"
+                    className="flex items-center justify-between w-full p-3 text-xs font-medium hover:bg-muted/50 transition-colors"
                 >
-                    <span>SVD Decomposition</span>
-                    <svg
-                        className={`w-5 h-5 transition-transform ${showSVDDetails ? 'rotate-180' : ''}`}
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                    >
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
+                    <span className="flex items-center gap-2 text-foreground">
+                        <Info className="w-3.5 h-3.5 text-primary" />
+                        SVD Decomposition
+                    </span>
+                    {showSVDDetails ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                 </button>
 
-                {showSVDDetails ? (
-                    <div className="mt-3">
-                        <SVDDisplay svd={svd} showExplanation />
-                    </div>
-                ) : (
-                    <div className="mt-3">
+                <AnimatePresence>
+                    <motion.div
+                        initial={false}
+                        animate={{ height: showSVDDetails ? 'auto' : 0 }}
+                        className="overflow-hidden"
+                    >
+                        <div className="p-3 pt-0">
+                            {showSVDDetails ? <SVDDisplay svd={svd} showExplanation /> : null}
+                        </div>
+                    </motion.div>
+                </AnimatePresence>
+
+                {!showSVDDetails && (
+                    <div className="px-3 pb-3">
                         <SVDDisplay svd={svd} compact />
                     </div>
                 )}
             </div>
-        </div>
+        </motion.div>
     );
 }
 
@@ -315,24 +251,52 @@ export function Sidebar({
 // Icon Toggle Button
 // ============================================================================
 
-interface IconToggleProps {
+
+function LabeledToggle({
+    label,
+    icon,
+    checked,
+    onChange
+}: {
+    label: string;
     icon: React.ReactNode;
-    tooltip: string;
     checked: boolean;
     onChange: (checked: boolean) => void;
-}
-
-function IconToggle({ icon, tooltip, checked, onChange }: IconToggleProps) {
+}) {
     return (
         <button
             onClick={() => onChange(!checked)}
-            title={tooltip}
-            className={`p-2 rounded-lg transition-all ${checked
-                ? 'bg-indigo-500/30 text-indigo-300'
-                : 'bg-slate-700/30 text-slate-500 hover:text-slate-300'
-                }`}
+            className={cn(
+                "flex items-center gap-2 px-2 py-1.5 rounded-md text-xs font-medium transition-all duration-200 border",
+                checked
+                    ? "bg-primary/15 border-primary/30 text-primary shadow-[0_0_10px_-3px_var(--primary)]" // Active State
+                    : "bg-muted/30 border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground" // Inactive State
+            )}
         >
-            {icon}
+            <span className={cn("shrink-0", checked ? "text-primary" : "opacity-70")}>
+                {/* Clone icon to enforce size consistency if needed, though usually handled by SVGs */}
+                {React.cloneElement(icon as React.ReactElement, { className: "w-3.5 h-3.5" })}
+            </span>
+            <span className="truncate">{label}</span>
+        </button>
+    );
+}
+
+function IconToggle({ icon, tooltip, checked, onChange }: { icon: React.ReactNode, tooltip: string, checked: boolean, onChange: (v: boolean) => void }) {
+    return (
+        <button
+            onClick={() => onChange(!checked)}
+            className={cn(
+                "p-2 rounded-lg transition-all duration-200 border",
+                checked
+                    ? "bg-primary/20 border-primary/50 text-primary shadow-[0_0_10px_rgba(251,191,36,0.2)]"
+                    : "bg-muted/20 border-border/10 text-muted-foreground hover:bg-muted/40 hover:text-foreground hover:border-border/30"
+            )}
+            title={tooltip}
+        >
+            <div className="w-4 h-4 flex items-center justify-center">
+                {icon}
+            </div>
         </button>
     );
 }
@@ -428,9 +392,9 @@ function GridIcon() {
 function VectorIcon() {
     return (
         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" strokeWidth="2">
-            <path d="M4 20 L16 8" stroke="#06b6d4" />
-            <path d="M16 8 L12 9 M16 8 L15 12" stroke="#06b6d4" />
-            <path d="M4 20 L18 4" stroke="#d946ef" strokeDasharray="2 2" />
+            <path d="M4 20 L16 8" stroke="currentColor" className="text-accent-foreground" />
+            <path d="M16 8 L12 9 M16 8 L15 12" stroke="currentColor" className="text-accent-foreground" />
+            <path d="M4 20 L18 4" stroke="currentColor" strokeDasharray="2 2" className="text-muted-foreground" />
         </svg>
     );
 }
@@ -438,9 +402,9 @@ function VectorIcon() {
 function EigenIcon() {
     return (
         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M4 12 H20" stroke="#fbbf24" />
-            <path d="M20 12 L16 9 M20 12 L16 15" stroke="#fbbf24" />
-            <text x="10" y="9" fontSize="8" fill="#fbbf24" stroke="none">λ</text>
+            <path d="M4 12 H20" className="text-primary" />
+            <path d="M20 12 L16 9 M20 12 L16 15" className="text-primary" />
+            <text x="10" y="9" fontSize="8" fill="currentColor" stroke="none" className="text-primary">λ</text>
         </svg>
     );
 }

@@ -2,6 +2,8 @@
  * AnimationSlider - Slider to scrub through transformation states
  */
 import { useState, useEffect, useCallback } from 'react';
+import { cn } from '../utils/cn';
+import { Play, Pause, RotateCcw } from 'lucide-react';
 
 interface AnimationSliderProps {
     progress: number;
@@ -56,98 +58,89 @@ export function AnimationSlider({
     const highlightedStage = progress >= 3 ? 3 : progress >= 2 ? 2 : progress >= 1 ? 1 : 0;
 
     return (
-        <div className="space-y-3">
+        <div className="space-y-4">
             <div className="flex items-center justify-between">
-                <label className="text-sm font-medium text-slate-300">
+                <label className="text-sm font-bold text-muted-foreground uppercase tracking-wider">
                     Progress
                 </label>
-                <span className="text-xs font-mono text-indigo-400">
-                    {progress.toFixed(2)}/3
+                <span className="text-xs font-medium text-primary bg-primary/10 px-2 py-0.5 rounded border border-primary/20">
+                    {getProgressDescription(progress)}
                 </span>
             </div>
 
-            {/* Stage description - shows what's currently happening */}
-            <div className="text-center text-xs text-slate-400 bg-slate-800/30 rounded-md py-1.5">
-                {getProgressDescription(progress)}
-            </div>
-
             {/* Stage markers + slider */}
-            <div className="relative">
-                <div className="flex justify-between mb-2">
+            <div className="relative space-y-2">
+                <div className="flex justify-between">
                     {STAGE_LABELS.map((stage) => (
                         <button
                             key={stage.value}
                             onClick={() => onChange(stage.value)}
                             title={`${stage.fullLabel}: ${stage.description}`}
-                            className={`text-xs px-2.5 py-1 rounded-md font-medium transition-all ${highlightedStage === stage.value
-                                ? 'bg-indigo-500/30 text-indigo-300 border border-indigo-500/50'
-                                : 'text-slate-500 hover:text-slate-300 hover:bg-slate-700/50'
-                                }`}
+                            className={cn(
+                                "text-xs px-3 py-1.5 rounded-md font-medium transition-all duration-300",
+                                highlightedStage === stage.value
+                                    ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20 scale-105"
+                                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                            )}
                         >
                             {stage.label}
                         </button>
                     ))}
                 </div>
 
-                <input
-                    type="range"
-                    min="0"
-                    max="3"
-                    step="0.01"
-                    value={progress}
-                    onChange={(e) => onChange(Number(e.target.value))}
-                    className="slider-track w-full"
-                />
+                <div className="relative mx-1 h-6 flex items-center">
+                    <input
+                        type="range"
+                        min="0"
+                        max="3"
+                        step="0.01"
+                        value={progress}
+                        onChange={(e) => onChange(Number(e.target.value))}
+                        className="slider-track w-full accent-primary cursor-pointer hover:accent-primary/80 transition-colors"
+                    />
+                </div>
             </div>
 
             {/* Playback controls */}
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between bg-muted/10 p-2 rounded-xl">
                 <div className="flex items-center gap-2">
                     {/* Play/Pause button */}
                     <button
                         onClick={onPlayPause}
-                        className={`p-2 rounded-lg transition-all ${isPlaying
-                            ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30'
-                            : 'bg-green-500/20 text-green-400 hover:bg-green-500/30'
-                            }`}
+                        className={cn(
+                            "p-2.5 rounded-lg transition-all shadow-md active:scale-95 flex items-center justify-center",
+                            isPlaying
+                                ? "bg-amber-500/10 text-amber-500 hover:bg-amber-500/20"
+                                : "bg-primary text-primary-foreground hover:bg-primary/90"
+                        )}
                         title={isPlaying ? 'Pause' : 'Play'}
                     >
-                        {isPlaying ? (
-                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                                <rect x="5" y="4" width="4" height="12" rx="1" />
-                                <rect x="11" y="4" width="4" height="12" rx="1" />
-                            </svg>
-                        ) : (
-                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                                <path d="M6.5 4.5 L15.5 10 L6.5 15.5 Z" />
-                            </svg>
-                        )}
+                        {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
                     </button>
 
-                    {/* Reset button - simpler icon */}
+                    {/* Reset button */}
                     <button
                         onClick={onReset}
-                        className="p-2 rounded-lg bg-slate-700/50 text-slate-400 hover:text-slate-200 hover:bg-slate-600/50 transition-all"
+                        className="p-2.5 rounded-lg transition-all bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground active:scale-95"
                         title="Reset to start"
                     >
-                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                            <path d="M4 4a1 1 0 011 1v3.586l2.293-2.293a1 1 0 011.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L3 8.586V5a1 1 0 011-1z" transform="translate(10, 0) scale(-1, 1) translate(-10, 0) rotate(-45, 10, 10)" />
-                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm0-2a6 6 0 100-12 6 6 0 000 12z" clipRule="evenodd" />
-                        </svg>
+                        <RotateCcw className="w-4 h-4" />
                     </button>
                 </div>
 
                 {/* Speed control */}
-                <div className="flex items-center gap-1.5">
-                    <span className="text-xs text-slate-400">Speed:</span>
+                <div className="flex items-center gap-1.5 bg-background/50 p-1 rounded-lg border border-border/30">
+                    <span className="text-[10px] uppercase font-bold text-muted-foreground px-1">Speed</span>
                     {[0.5, 1, 2].map((s) => (
                         <button
                             key={s}
                             onClick={() => onSpeedChange(s)}
-                            className={`px-2 py-1 text-xs rounded-md font-medium transition-all ${speed === s
-                                ? 'bg-indigo-500/30 text-indigo-300'
-                                : 'bg-slate-700/30 text-slate-500 hover:text-slate-300'
-                                }`}
+                            className={cn(
+                                "px-2 py-1 text-xs rounded-md font-medium transition-all",
+                                speed === s
+                                    ? "bg-primary text-primary-foreground shadow-sm"
+                                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                            )}
                         >
                             {s}x
                         </button>
