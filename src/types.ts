@@ -45,6 +45,18 @@ export interface MatrixPreset {
     name: string;
     description: string;
     matrix: Matrix3x3;
+    category?: string;
+    autoOptions?: {
+        showSphere?: boolean;
+        showPoints?: boolean;
+        showTraceLines?: boolean;
+        showBoundingBox?: boolean;
+        showBasisVectors?: boolean;
+        showCube?: boolean;
+        showGridPlane?: boolean;
+        showDraggableVector?: boolean;
+        showEigenvectors?: boolean;
+    };
 }
 
 /** SVD Constructor parameters */
