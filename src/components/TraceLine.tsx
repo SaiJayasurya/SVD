@@ -1,10 +1,8 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { Line } from '@react-three/drei';
-import { Matrix, EigenvalueDecomposition } from 'ml-matrix';
-import type { Matrix3x3, Vector3 } from '../types';
+import type { Matrix3x3, Vector3, SVDResult } from '../types';
 import { multiplyMatrixVector, identityMatrix, createScalingMatrix, multiplyMatrices, computeEigen } from '../utils/svd';
-import type { SVDResult } from '../types';
 
 interface TraceLineProps {
     startPoint: Vector3;
@@ -61,7 +59,7 @@ export function TraceLine({
         }
 
         return pts;
-    }, [startPoint, svd, progress, numSegments, U, S, Vt, sigmaMatrix]);
+    }, [startPoint, progress, numSegments, U, Vt, sigmaMatrix]);
 
     if (points.length < 2) return null;
 
@@ -190,7 +188,7 @@ export function TraceLineGroup({
         }
 
         return points;
-    }, [radius, showSphere, showCube, showBasisVectors, showDraggableVector, draggableVector, showEigenvectors, matrix, svd]);
+    }, [radius, showSphere, showCube, showBasisVectors, showDraggableVector, draggableVector, showEigenvectors, matrix]);
 
     return (
         <group>

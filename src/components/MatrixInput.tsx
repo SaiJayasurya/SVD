@@ -5,7 +5,7 @@
  * Uses local string state per cell to allow typing negative signs and decimals
  * without aggressive parsing blocking the input.
  */
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import type { Matrix3x3 } from '../types';
 import { cn } from '../utils/cn';
 
@@ -95,7 +95,7 @@ interface MatrixCellProps {
  */
 function MatrixCell({ value, onChange, disabled }: MatrixCellProps) {
     const [localValue, setLocalValue] = useState(value.toString());
-    const [isFocused, setIsFocused] = useState(false);
+    const [, setIsFocused] = useState(false);
 
     // Update local value when prop changes (e.g. from preset)
     useEffect(() => {
@@ -164,8 +164,6 @@ export function ReadOnlyMatrix({
     const cellClass = compact
         ? 'w-10 h-7 text-xs'
         : 'w-12 h-8 text-sm';
-
-    const bracketHeight = compact ? 'h-[5.5rem]' : 'h-[6.5rem]';
 
     return (
         <div className="space-y-1">

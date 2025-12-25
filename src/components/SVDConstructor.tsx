@@ -2,7 +2,7 @@
  * SVDConstructor - Controlled component that displays/edits the current matrix via SVD components
  * Uses local state to ensure smooth slider operation without jumping values due to SVD re-calculation
  */
-import { useCallback, useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import type { Matrix3x3, SVDResult } from '../types';
 import {
     createRotationMatrix,

@@ -1,14 +1,12 @@
 import { useMemo } from 'react';
 import { Line, Html, Cone } from '@react-three/drei';
 import * as THREE from 'three';
-import { Matrix, EigenvalueDecomposition } from 'ml-matrix';
 import type { Matrix3x3, Vector3 } from '../types';
 import { computeEigen } from '../utils/svd';
 
 interface EigenvectorDisplayProps {
     matrix: Matrix3x3;           // The original matrix A
     transformation: Matrix3x3;   // Current animated transformation (V^T → Σ → U)
-    progress: number;            // Animation progress (0-3)
     length?: number;
     showLabels?: boolean;
 }

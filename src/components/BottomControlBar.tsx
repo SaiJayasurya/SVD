@@ -2,7 +2,7 @@
  * BottomControlBar - Fixed bottom bar for animation controls
  */
 import { cn } from '../utils/cn';
-import { Play, Pause, RotateCcw, FastForward } from 'lucide-react';
+import { Play, Pause, RotateCcw } from 'lucide-react';
 
 interface BottomControlBarProps {
     progress: number;

@@ -5,7 +5,6 @@ import 'katex/dist/katex.min.css';
 import { InlineMath, BlockMath } from 'react-katex';
 import type { SVDResult } from '../types';
 import { formatNumber } from '../utils/svd';
-import { cn } from '../utils/cn';
 
 interface SVDDisplayProps {
     svd: SVDResult;

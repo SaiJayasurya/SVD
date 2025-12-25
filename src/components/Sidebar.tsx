@@ -275,28 +275,9 @@ function LabeledToggle({
         >
             <span className={cn("shrink-0", checked ? "text-primary" : "opacity-70")}>
                 {/* Clone icon to enforce size consistency if needed, though usually handled by SVGs */}
-                {React.cloneElement(icon as React.ReactElement, { className: "w-3.5 h-3.5" })}
+                {React.cloneElement(icon as React.ReactElement<{ className?: string }>, { className: "w-3.5 h-3.5" })}
             </span>
             <span className="truncate">{label}</span>
-        </button>
-    );
-}
-
-function IconToggle({ icon, tooltip, checked, onChange }: { icon: React.ReactNode, tooltip: string, checked: boolean, onChange: (v: boolean) => void }) {
-    return (
-        <button
-            onClick={() => onChange(!checked)}
-            className={cn(
-                "p-2 rounded-lg transition-all duration-200 border",
-                checked
-                    ? "bg-primary/20 border-primary/50 text-primary shadow-[0_0_10px_rgba(251,191,36,0.2)]"
-                    : "bg-muted/20 border-border/10 text-muted-foreground hover:bg-muted/40 hover:text-foreground hover:border-border/30"
-            )}
-            title={tooltip}
-        >
-            <div className="w-4 h-4 flex items-center justify-center">
-                {icon}
-            </div>
         </button>
     );
 }

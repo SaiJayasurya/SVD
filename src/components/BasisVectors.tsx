@@ -2,7 +2,6 @@
  * BasisVectors - Standard basis vectors (î, ĵ, k̂) with labels and arrowheads
  * Shows how the unit basis vectors transform under the matrix
  */
-import { useMemo } from 'react';
 import { Line, Html, Cone } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Matrix3x3 } from '../types';
@@ -43,7 +42,7 @@ export function BasisVectors({
 
     return (
         <group>
-            {basisData.map((axis, i) => (
+            {basisData.map((axis) => (
                 <group key={axis.name}>
                     {/* Original vector (dashed) */}
                     {showOriginal && (
