@@ -5,7 +5,7 @@
  * It includes both the original sphere/points visualization and the new
  * Vector Laboratory features (basis vectors, cube, grid, etc.)
  */
-import { Suspense } from 'react';
+import { Suspense, useRef, useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Environment, Grid, PerspectiveCamera } from '@react-three/drei';
 import type { SVDResult, Matrix3x3 } from '../types';
@@ -20,7 +20,7 @@ import { BoundingBox, ReferenceAxes } from './BoundingBox';
 import { BasisVectors } from './BasisVectors';
 import { Cube } from './Cube';
 import { GridPlane } from './GridPlane';
-import { DraggableVector } from './DraggableVector';
+import { DraggableVector, setOrbitControlsRef } from './DraggableVector';
 import { EigenvectorDisplay } from './EigenvectorDisplay';
 
 interface SVDSceneProps {
@@ -62,11 +62,20 @@ function SceneContent({
     // Compute the current transformation matrix based on progress
     const transformation: Matrix3x3 = getTransformationAtProgress(svd, progress);
 
+    // Ref for OrbitControls - shared with DraggableVector
+    const controlsRef = useRef<any>(null);
+
+    // Set global ref for DraggableVector to access
+    useEffect(() => {
+        setOrbitControlsRef(controlsRef);
+    }, []);
+
     return (
         <>
             {/* Camera and Controls */}
             <PerspectiveCamera makeDefault position={[4, 3, 4]} fov={50} />
             <OrbitControls
+                ref={controlsRef}
                 enableDamping
                 dampingFactor={0.05}
                 minDistance={2}

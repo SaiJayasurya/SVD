@@ -60,6 +60,7 @@ function App() {
   const [showCube, setShowCube] = useState(false);
   const [showGridPlane, setShowGridPlane] = useState(false);
   const [showDraggableVector, setShowDraggableVector] = useState(false);
+  const [draggableVector, setDraggableVector] = useState<[number, number, number]>([1, 0.5, 0.3]);
   const [showEigenvectors, setShowEigenvectors] = useState(false);
 
   // Handle matrix changes
@@ -154,6 +155,8 @@ function App() {
         onShowGridPlaneChange={setShowGridPlane}
         showDraggableVector={showDraggableVector}
         onShowDraggableVectorChange={setShowDraggableVector}
+        draggableVector={draggableVector}
+        onDraggableVectorChange={setDraggableVector}
         showEigenvectors={showEigenvectors}
         onShowEigenvectorsChange={setShowEigenvectors}
       />

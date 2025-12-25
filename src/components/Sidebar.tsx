@@ -47,6 +47,8 @@ interface SidebarProps {
     onShowGridPlaneChange: (show: boolean) => void;
     showDraggableVector: boolean;
     onShowDraggableVectorChange: (show: boolean) => void;
+    draggableVector: [number, number, number];
+    onDraggableVectorChange: (vector: [number, number, number]) => void;
     showEigenvectors: boolean;
     onShowEigenvectorsChange: (show: boolean) => void;
 }
@@ -82,6 +84,8 @@ export function Sidebar({
     onShowGridPlaneChange,
     showDraggableVector,
     onShowDraggableVectorChange,
+    draggableVector,
+    onDraggableVectorChange,
     showEigenvectors,
     onShowEigenvectorsChange,
 }: SidebarProps) {
@@ -222,6 +226,57 @@ export function Sidebar({
                     />
                 </div>
             </div>
+
+            {/* Vector Input - shows when Draggable Vector is enabled */}
+            {showDraggableVector && (
+                <div className="space-y-2">
+                    <span className="text-xs font-medium text-cyan-400">Vector v</span>
+                    <div className="flex gap-2">
+                        <div className="flex-1">
+                            <label className="text-[10px] text-slate-500">X</label>
+                            <input
+                                type="number"
+                                step="0.1"
+                                value={draggableVector[0].toFixed(2)}
+                                onChange={(e) => onDraggableVectorChange([
+                                    parseFloat(e.target.value) || 0,
+                                    draggableVector[1],
+                                    draggableVector[2]
+                                ])}
+                                className="w-full bg-slate-800/50 border border-slate-700 rounded px-2 py-1 text-sm text-cyan-300 font-mono"
+                            />
+                        </div>
+                        <div className="flex-1">
+                            <label className="text-[10px] text-slate-500">Y</label>
+                            <input
+                                type="number"
+                                step="0.1"
+                                value={draggableVector[1].toFixed(2)}
+                                onChange={(e) => onDraggableVectorChange([
+                                    draggableVector[0],
+                                    parseFloat(e.target.value) || 0,
+                                    draggableVector[2]
+                                ])}
+                                className="w-full bg-slate-800/50 border border-slate-700 rounded px-2 py-1 text-sm text-cyan-300 font-mono"
+                            />
+                        </div>
+                        <div className="flex-1">
+                            <label className="text-[10px] text-slate-500">Z</label>
+                            <input
+                                type="number"
+                                step="0.1"
+                                value={draggableVector[2].toFixed(2)}
+                                onChange={(e) => onDraggableVectorChange([
+                                    draggableVector[0],
+                                    draggableVector[1],
+                                    parseFloat(e.target.value) || 0
+                                ])}
+                                className="w-full bg-slate-800/50 border border-slate-700 rounded px-2 py-1 text-sm text-cyan-300 font-mono"
+                            />
+                        </div>
+                    </div>
+                </div>
+            )}
 
             <hr className="border-slate-700/50" />
 

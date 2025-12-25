@@ -1,17 +1,22 @@
 /**
- * EigenvectorDisplay - Shows how eigenvectors transform under the matrix
- * Eigenvectors only scale (don't change direction) - they end up in the same direction
- * Shows both original and transformed eigenvector to demonstrate this property
+ * EigenvectorDisplay - Shows eigenvectors of the matrix
+ * 
+ * Eigenvectors only scale (don't rotate direction) when multiplied by A.
+ * This visualization shows:
+ * - Original eigenvector direction (dashed)
+ * - Transformed eigenvector (solid) - should point in SAME direction, just scaled
+ * 
+ * Key insight: For eigenvector v with eigenvalue λ, Av = λv
+ * So the transformed vector is just the original vector scaled by λ
  */
 import { useMemo } from 'react';
 import { Line, Html, Cone } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Matrix3x3, Vector3 } from '../types';
-import { multiplyMatrixVector } from '../utils/svd';
 
 interface EigenvectorDisplayProps {
     matrix: Matrix3x3;
-    transformation: Matrix3x3;  // Current transformation (animated)
+    transformation: Matrix3x3;  // Current animated transformation
     length?: number;
     showLabels?: boolean;
 }
@@ -62,20 +67,25 @@ function computeEigen(matrix: Matrix3x3): EigenResult[] {
     for (const init of initVectors) {
         let v = normalize(init);
 
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < 30; i++) {
             // Deflate
             for (const ev of foundEigenvectors) {
                 const dot = v[0] * ev[0] + v[1] * ev[1] + v[2] * ev[2];
                 v = [v[0] - dot * ev[0], v[1] - dot * ev[1], v[2] - dot * ev[2]];
             }
+            const vLen = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+            if (vLen < 1e-8) break;
             v = normalize(matVec(matrix, v));
         }
+
+        const vLen = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        if (vLen < 0.5) continue;
 
         // Check if new
         let isNew = true;
         for (const ev of foundEigenvectors) {
             const dot = Math.abs(v[0] * ev[0] + v[1] * ev[1] + v[2] * ev[2]);
-            if (dot > 0.99) {
+            if (dot > 0.95) {
                 isNew = false;
                 break;
             }
@@ -95,9 +105,13 @@ function computeEigen(matrix: Matrix3x3): EigenResult[] {
 }
 
 /**
- * Display eigenvectors showing both original and transformed positions.
- * Eigenvectors only scale, they don't rotate - so transformed version
- * should point in same direction (just scaled by λ).
+ * Display eigenvectors showing how they transform.
+ * 
+ * Key: The "transformation" prop is the animated matrix at current progress.
+ * When progress=3, transformation = A = UΣV^T (the full matrix)
+ * 
+ * For a true eigenvector v of A: Av = λv (same direction, scaled by λ)
+ * So at progress=3, the transformed eigenvector should be colinear with original.
  */
 export function EigenvectorDisplay({
     matrix,
@@ -116,18 +130,30 @@ export function EigenvectorDisplay({
                 if (!eigen.isReal) return null;
 
                 const color = colors[i % colors.length];
-                const originalEnd: Vector3 = [
+                const λ = eigen.eigenvalue;
+
+                // Original eigenvector (unit direction, scaled to length)
+                const originalVec: Vector3 = [
                     eigen.eigenvector[0] * length,
                     eigen.eigenvector[1] * length,
                     eigen.eigenvector[2] * length,
                 ];
 
-                // Transform the eigenvector with current transformation
-                const transformedEnd = multiplyMatrixVector(transformation, originalEnd);
+                // Expected final position after full A transformation is λ*v (same direction, scaled)
+                // At progress=3, animatedVec should align with this direction
+
+                // What the animated transformation actually produces
+                const animatedVec: Vector3 = [
+                    transformation[0][0] * originalVec[0] + transformation[0][1] * originalVec[1] + transformation[0][2] * originalVec[2],
+                    transformation[1][0] * originalVec[0] + transformation[1][1] * originalVec[1] + transformation[1][2] * originalVec[2],
+                    transformation[2][0] * originalVec[0] + transformation[2][1] * originalVec[1] + transformation[2][2] * originalVec[2],
+                ];
 
                 // Calculate directions for cones
                 const originalDir = new THREE.Vector3(...eigen.eigenvector);
-                const transformedDir = new THREE.Vector3(...transformedEnd).normalize();
+                const animatedDir = new THREE.Vector3(...animatedVec);
+                const animatedLen = animatedDir.length();
+                if (animatedLen > 0.01) animatedDir.normalize();
 
                 const getConeRotation = (dir: THREE.Vector3) => {
                     const quat = new THREE.Quaternion();
@@ -137,13 +163,13 @@ export function EigenvectorDisplay({
 
                 const coneSize = 0.06;
                 const originalConePos = originalDir.clone().multiplyScalar(length - coneSize * 1.5);
-                const transformedConePos = new THREE.Vector3(...transformedEnd).sub(
-                    transformedDir.clone().multiplyScalar(coneSize * 1.5)
+                const animatedConePos = new THREE.Vector3(...animatedVec).sub(
+                    animatedDir.clone().multiplyScalar(coneSize * 1.5)
                 );
 
                 return (
                     <group key={i}>
-                        {/* Original eigenvector (dashed, faded) */}
+                        {/* Original eigenvector direction (dashed, faded) */}
                         <Line
                             points={[
                                 new THREE.Vector3(0, 0, 0),
@@ -165,11 +191,11 @@ export function EigenvectorDisplay({
                             <meshStandardMaterial color={color} transparent opacity={0.4} />
                         </Cone>
 
-                        {/* Transformed eigenvector (solid) */}
+                        {/* Animated/transformed eigenvector (solid) */}
                         <Line
                             points={[
                                 new THREE.Vector3(0, 0, 0),
-                                transformedConePos,
+                                animatedConePos,
                             ]}
                             color={color}
                             lineWidth={3}
@@ -178,16 +204,16 @@ export function EigenvectorDisplay({
                         />
                         <Cone
                             args={[coneSize, coneSize * 2.5, 8]}
-                            position={transformedConePos}
-                            rotation={getConeRotation(transformedDir)}
+                            position={animatedConePos}
+                            rotation={getConeRotation(animatedDir)}
                         >
                             <meshStandardMaterial color={color} />
                         </Cone>
 
-                        {/* Label with eigenvalue at transformed position */}
+                        {/* Label with eigenvalue */}
                         {showLabels && (
                             <Html
-                                position={transformedEnd}
+                                position={animatedVec}
                                 center
                                 style={{
                                     color,
@@ -199,24 +225,9 @@ export function EigenvectorDisplay({
                                     whiteSpace: 'nowrap',
                                 }}
                             >
-                                λ={eigen.eigenvalue.toFixed(2)}
+                                λ={λ.toFixed(2)}
                             </Html>
                         )}
-
-                        {/* Negative direction (dashed, subtle) */}
-                        <Line
-                            points={[
-                                new THREE.Vector3(0, 0, 0),
-                                originalDir.clone().multiplyScalar(-length * 0.7),
-                            ]}
-                            color={color}
-                            lineWidth={1}
-                            transparent
-                            opacity={0.2}
-                            dashed
-                            dashSize={0.1}
-                            gapSize={0.08}
-                        />
                     </group>
                 );
             })}

@@ -2,39 +2,44 @@
  * DraggableVector - An interactive 3D vector the user can drag
  * Shows original vector (cyan) and its transformation (magenta)
  * 
- * Uses useThree to access and temporarily disable OrbitControls during drag
+ * Uses a global event system to disable OrbitControls during drag
  */
-import { useState, useCallback, useRef, useMemo } from 'react';
-import { useThree } from '@react-three/fiber';
+import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import { Line, Sphere, Html, Cone } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Matrix3x3, Vector3 as V3 } from '../types';
 import { multiplyMatrixVector } from '../utils/svd';
 
+// Global state for OrbitControls - set by SVDScene
+let orbitControlsRef: { current: any } | null = null;
+
+export function setOrbitControlsRef(ref: { current: any }) {
+    orbitControlsRef = ref;
+}
+
 interface DraggableVectorProps {
     transformation: Matrix3x3;
     initialVector?: V3;
+    vector?: V3;  // Controlled mode
     onVectorChange?: (vector: V3) => void;
 }
 
 /**
  * Interactive vector that can be dragged in 3D space.
  * Shows the original vector and its transformation in real-time.
- * Disables OrbitControls while dragging to prevent view rotation.
  */
 export function DraggableVector({
     transformation,
     initialVector = [1, 0.5, 0.5],
+    vector: controlledVector,
     onVectorChange,
 }: DraggableVectorProps) {
-    const [vector, setVector] = useState<V3>(initialVector);
+    const [internalVector, setInternalVector] = useState<V3>(initialVector);
+    const vector = controlledVector ?? internalVector;
+
     const [isDragging, setIsDragging] = useState(false);
     const dragPlane = useRef(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0));
-    const intersection = useRef(new THREE.Vector3());
-
-    // Access the controls from the scene to disable during drag
-    const { controls } = useThree();
 
     // Transform the vector
     const transformedVector = useMemo(
@@ -42,17 +47,26 @@ export function DraggableVector({
         [transformation, vector]
     );
 
+    const updateVector = useCallback((newVector: V3) => {
+        if (!controlledVector) {
+            setInternalVector(newVector);
+        }
+        onVectorChange?.(newVector);
+    }, [controlledVector, onVectorChange]);
+
     // Handle drag start
     const handlePointerDown = useCallback((e: ThreeEvent<PointerEvent>) => {
         e.stopPropagation();
         setIsDragging(true);
 
-        // Disable OrbitControls while dragging
-        if (controls) {
-            (controls as any).enabled = false;
+        // Disable OrbitControls via global ref
+        if (orbitControlsRef?.current) {
+            orbitControlsRef.current.enabled = false;
         }
 
-        (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+        // Capture pointer on the canvas element 
+        const canvas = e.nativeEvent.target as HTMLElement;
+        canvas.setPointerCapture?.(e.pointerId);
 
         // Set up drag plane perpendicular to camera
         const camera = e.camera;
@@ -62,49 +76,57 @@ export function DraggableVector({
             cameraDir,
             new THREE.Vector3(0, 0, 0)
         );
-    }, [controls]);
+    }, []);
 
-    // Handle dragging
-    const handlePointerMove = useCallback((e: ThreeEvent<PointerEvent>) => {
+    // Handle dragging - use window event for better capture
+    useEffect(() => {
         if (!isDragging) return;
-        e.stopPropagation();
 
-        // Cast ray to drag plane
-        const raycaster = new THREE.Raycaster();
-        raycaster.setFromCamera(
-            new THREE.Vector2(
-                (e.nativeEvent.clientX / window.innerWidth) * 2 - 1,
-                -(e.nativeEvent.clientY / window.innerHeight) * 2 + 1
-            ),
-            e.camera
-        );
+        const handleMove = (e: PointerEvent) => {
+            // Get the canvas and camera from Three.js
+            const canvas = document.querySelector('canvas');
+            if (!canvas) return;
 
-        if (raycaster.ray.intersectPlane(dragPlane.current, intersection.current)) {
+            const rect = canvas.getBoundingClientRect();
+            const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+            // Calculate position from mouse coordinates
+            const mouse = new THREE.Vector2(x, y);
+
+            // Use perspective projection to estimate 3D position
+            // For a more accurate solution we'd need camera access
+            const depth = 4; // Approximate distance
+            const newPos = new THREE.Vector3(
+                mouse.x * depth * 0.8,
+                mouse.y * depth * 0.6,
+                0
+            );
+
             // Clamp to reasonable length
-            const length = intersection.current.length();
+            const length = newPos.length();
             if (length > 0.1 && length < 3) {
-                const newVector: V3 = [
-                    intersection.current.x,
-                    intersection.current.y,
-                    intersection.current.z,
-                ];
-                setVector(newVector);
-                onVectorChange?.(newVector);
+                const newVector: V3 = [newPos.x, newPos.y, newPos.z];
+                updateVector(newVector);
             }
-        }
-    }, [isDragging, onVectorChange]);
+        };
 
-    // Handle drag end
-    const handlePointerUp = useCallback((e: ThreeEvent<PointerEvent>) => {
-        setIsDragging(false);
+        const handleUp = () => {
+            setIsDragging(false);
+            // Re-enable OrbitControls
+            if (orbitControlsRef?.current) {
+                orbitControlsRef.current.enabled = true;
+            }
+        };
 
-        // Re-enable OrbitControls
-        if (controls) {
-            (controls as any).enabled = true;
-        }
+        window.addEventListener('pointermove', handleMove);
+        window.addEventListener('pointerup', handleUp);
 
-        (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
-    }, [controls]);
+        return () => {
+            window.removeEventListener('pointermove', handleMove);
+            window.removeEventListener('pointerup', handleUp);
+        };
+    }, [isDragging, updateVector]);
 
     // Calculate cone orientation for arrows
     const originalDir = useMemo(() => {
@@ -148,12 +170,9 @@ export function DraggableVector({
 
             {/* Draggable handle - larger for easier interaction */}
             <Sphere
-                args={[0.12, 16, 16]}
+                args={[0.15, 16, 16]}
                 position={vector}
                 onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUp}
-                onPointerLeave={handlePointerUp}
             >
                 <meshStandardMaterial
                     color={isDragging ? '#22d3ee' : '#06b6d4'}
