@@ -86,16 +86,18 @@ src/
 │   ├── EigenvectorDisplay.tsx # Eigenvector visualization
 │   ├── TraceLine.tsx          # Vector trajectory paths
 │   ├── BoundingBox.tsx        # Wireframe box and axes
-│   ├── Sidebar.tsx            # Main UI container
+│   ├── Sidebar.tsx            # Main UI control panel
+│   ├── BottomControlBar.tsx   # Animation playback controls
 │   ├── MatrixInput.tsx        # Editable 3x3 grid
 │   ├── MatrixPresets.tsx      # Preset buttons
 │   ├── SVDConstructor.tsx     # Manual SVD component builder
-│   ├── AnimationSlider.tsx    # Progress slider
+│   ├── AnimationSlider.tsx    # Progress slider and hook
 │   ├── SVDDisplay.tsx         # LaTeX SVD display
 │   └── IntroModal.tsx         # Welcome overlay
 ├── utils/
 │   ├── svd.ts                 # SVD computation, matrix ops, Slerp
-│   └── presets.ts             # Matrix preset definitions
+│   ├── presets.ts             # Matrix preset definitions
+│   └── cn.ts                  # Tailwind class merge utility
 ├── types.ts                   # TypeScript type definitions
 ├── App.tsx                    # Main application state
 ├── main.tsx                   # React entry point
