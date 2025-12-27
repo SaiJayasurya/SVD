@@ -8,6 +8,7 @@
  * - Direct matrix input and SVD Constructor
  */
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import './index.css';
 import type { Matrix3x3, MatrixPreset } from './types';
 import { computeSVD } from './utils/svd';
@@ -127,6 +128,8 @@ function App() {
 
   return (
     <main className="w-full h-full flex relative overflow-hidden bg-background text-foreground selection:bg-primary/30">
+      <Analytics />
+      
       {/* Atmospheric Background with warm amber gradient */}
       <div className="absolute inset-0 pointer-events-none z-0">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/10 via-background to-background opacity-50" />
